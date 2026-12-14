@@ -7,9 +7,9 @@
     </div>
     <p>
       {{ result.driver }} · {{ result.vehicle }} ·
-      <a class="text-link" [href]="'tel:' + result.phone"
+      @if(auth.portfolio()){<span>التواصل بالرسائل التجريبية فقط</span>}@else{<a class="text-link" [href]="'tel:' + result.phone"
         ><bdi dir="ltr">{{ result.phone }}</bdi></a
-      >
+      >}
     </p>
     <p>
       {{ data.timing === 'scheduled' ? 'ميعاد الخدمة' : 'الوصول المتوقع' }}

@@ -58,7 +58,7 @@ type Market = {
 export class LiveDriver {
   readonly page = input.required<string>();
   readonly orderId = input<number>();
-  private readonly auth = inject(AccountService);
+  protected readonly auth = inject(AccountService);
   private readonly drivers = inject(DriverService);
   protected readonly market = signal<Market | null>(null);
   protected readonly assigned = signal<Order | null>(null);

@@ -122,7 +122,7 @@ export class Tickets {
   readonly admin = input(false);
   readonly recordId = input('');
   readonly driverMode = input(false);
-  private auth = inject(AccountService);
+  protected auth = inject(AccountService);
   protected grants = this.auth.remote()?.permissions;
   private router = inject(Router);
   private route = inject(ActivatedRoute);

@@ -26,7 +26,7 @@ type Choice = {
 export class CustomerOffers {
   readonly order = input.required<Order>();
   readonly updated = output<Order>();
-  private readonly auth = inject(AccountService);
+  protected readonly auth = inject(AccountService);
   protected readonly choices = signal<Choice[]>([]);
   protected readonly selected = signal<Choice | null>(null);
   protected readonly feedback = signal('');

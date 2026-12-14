@@ -75,9 +75,9 @@
           </p>
           <p>
             تواصل مع العميل
-            <a class="text-link" [href]="'tel:' + order.customer"
+            @if(auth.portfolio()){<span>التواصل بالرسائل التجريبية فقط</span>}@else{<a class="text-link" [href]="'tel:' + order.customer"
               ><bdi dir="ltr">{{ order.customer }}</bdi></a
-            >
+            >}
           </p>
           <wasla-execution [order]="order" roleName="driver" (updated)="changed($event)" />
           <wasla-request-summary [request]="order.request" />

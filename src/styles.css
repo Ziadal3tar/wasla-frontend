@@ -395,3 +395,5 @@ main { flex: 1; }
 .tour-grid .text-link{border:0;background:transparent;cursor:pointer;margin:.7rem auto;min-height:2.2rem}
 
 .tour-grid article{scroll-margin-block-start:6rem}.tour-grid article:target{outline:3px solid var(--gold,#dfb337)}
+
+.portfolio-strip button.text-link{background:transparent;border:0;font:inherit;font-weight:700;cursor:pointer;padding:.2rem .45rem}

@@ -67,7 +67,7 @@ type Pending = { path: string; body: object; notice: string };
 export class LiveFinance {
   readonly mode = input.required<string>();
   readonly recordId = input('');
-  private auth = inject(AccountService);
+  protected auth = inject(AccountService);
   protected drivers = signal<Drivers | null>(null);
   protected review = signal<Review | null>(null);
   protected queue = signal<Queue | null>(null);

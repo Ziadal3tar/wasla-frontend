@@ -269,7 +269,7 @@
             <bdi dir="ltr">{{ m.destination }}</bdi>
           </p>
           <p class="muted">الطلب لا يخصم من الدين إلا بعد تأكيد الإدارة وصول المبلغ.</p>
-          @if (data.balance.debt > 0) {
+          @if(auth.portfolio()){<p>يمكنك استعراض التسويات التجريبية أدناه. لا ترسل أي مبالغ أو إثباتات.</p>}@else if (data.balance.debt > 0) {
             <form class="form-grid" ngNativeValidate (ngSubmit)="submit(data, proof)">
               <label class="field"
                 >نوع التسوية<select name="settlementType" [(ngModel)]="type" [disabled]="frozen">

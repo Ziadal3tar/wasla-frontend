@@ -26,7 +26,7 @@
     <a class="text-link" [routerLink]="admin() ? '/admin/tickets' : support()">كل الشكاوى</a>
   }
   @if (!selected()) {
-    @if (!admin()) {
+    @if(auth.portfolio()&&!admin()){<p>استعرض الشكاوى التجريبية. إرسال بلاغات وملفات جديدة غير متاح في العرض.</p>}@else if (!admin()) {
       <section class="panel flow-stack">
         <h2>فتح شكوى مرتبطة بطلب</h2>
         <form (ngSubmit)="create(files)" ngNativeValidate>

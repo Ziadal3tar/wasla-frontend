@@ -1,3 +1,4 @@
+import { AccountService } from './account.service';
 import { PushSettings } from './device-push';
 import { Component, inject, HostListener } from '@angular/core';
 import { Router } from '@angular/router';
@@ -7,7 +8,7 @@ import { Communication, descriptions, type Notice } from './communication';
   selector: 'wasla-inbox',
   imports: [PushSettings],
   template: ` <section class="panel flow-stack narrow-flow" aria-label="إشعارات الطلبات">
-    <wasla-device-push />
+    @if(!auth.portfolio()){<wasla-device-push />}@else{<p>إشعارات العرض داخل المنصة فقط.</p>}
     <div class="compact-row">
       <h2>غير مقروء · {{ live.unread() }}</h2>
       <button class="button secondary" [disabled]="live.loading()" (click)="live.refresh()">
@@ -59,6 +60,7 @@ import { Communication, descriptions, type Notice } from './communication';
   </section>`,
 })
 export class Inbox {
+  protected auth=inject(AccountService);
   protected live = inject(Communication);
   private router = inject(Router);
   protected date = dateTime;

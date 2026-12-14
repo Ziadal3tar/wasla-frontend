@@ -11,21 +11,21 @@
         <section class="panel flow-stack" aria-labelledby="profile-title">
           <h2 id="profile-title">بيانات الملف الشخصي</h2>
           <form class="form-grid" (ngSubmit)="saveName()" ngNativeValidate>
-            <label class="field">الاسم<input name="name" [(ngModel)]="name" required maxlength="70"></label>
+            <label class="field">الاسم<input [readonly]="auth.portfolio()" name="name" [(ngModel)]="name" required maxlength="70"></label>
             <label class="field">رقم الموبايل<input dir="ltr" readonly [value]="auth.current()?.phone"></label>
-            <button class="button primary" type="submit" [disabled]="saving()">احفظ البيانات</button>
+            @if(!auth.portfolio()){<button class="button primary" type="submit" [disabled]="saving()">احفظ البيانات</button>}
           </form>
           @if (auth.remote(); as member) {
             <a class="text-link" routerLink="/violations">المخالفات والاعتراضات</a>
             <p>رقم الموبايل {{ member.phoneVerified ? 'موثّق' : 'غير موثّق' }}</p>
-            <details>
+            @if(!auth.portfolio()){<details>
               <summary class="text-link">إنشاء أو تغيير كود الاسترداد</summary>
               <form class="form-grid" (ngSubmit)="issueRecovery()" ngNativeValidate>
                 <p>الكود الجديد هيلغي أي كود سابق.</p>
                 <label class="field">كلمة المرور الحالية<input type="password" name="currentPassword" autocomplete="current-password" required maxlength="120" [(ngModel)]="recoveryPassword"></label>
                 <button type="submit" class="button secondary" [disabled]="saving()">إصدار كود جديد</button>
               </form>
-            </details>
+            </details>}
           }
           @if (driverStore.approved()) {
             <a class="button primary" routerLink="/drive">بدّل لوضع السائق</a>

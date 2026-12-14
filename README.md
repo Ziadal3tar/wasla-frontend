@@ -10,9 +10,9 @@ A mobile-first Arabic transportation and delivery platform built with Angular 21
 
 | Role | Demo phone | Public demo password | Try it |
 | --- | --- | --- | --- |
-| Customer | 01000000001 | WaslaTour1 | Request a cash ride starting in المعادي |
-| Driver | 01000000002 | WaslaTour2 | Find the request under available orders and offer a price |
-| Admin | 01000000003 | WaslaTour3 | Check dashboard totals and inspect the same order |
+| [Customer](https://wasla-ziad.vercel.app/login#customer) | 01000000001 | WaslaTour1 | Request a cash ride starting in المعادي |
+| [Driver](https://wasla-ziad.vercel.app/login#driver) | 01000000002 | WaslaTour2 | Find the request under available orders and offer a price |
+| [Admin](https://wasla-ziad.vercel.app/login#admin) | 01000000003 | WaslaTour3 | Check dashboard totals and inspect the same order |
 
 Use the role switch at the top of the screen. Return to the customer to select the offer, then switch to the driver to finish the ride. The same browser keeps its own synthetic records for one hour. Never enter personal information. Free text, document uploads and sensitive operations are restricted.
 
@@ -32,4 +32,4 @@ For the full local portfolio, run **npm run build -- --output-path ../dist/portf
 
 ## Hosting
 
-Vercel serves the production build and rewrites API and Socket.IO paths to the backend. Deep links fall back to the SPA. The service worker caches static assets only. No private configuration belongs in this repository.
+Vercel serves the production build and proxies REST calls to the backend. Socket.IO connects directly with a one-time ticket from the authenticated session. Deep links fall back to the SPA. The service worker caches static assets only. No private configuration belongs in this repository.
