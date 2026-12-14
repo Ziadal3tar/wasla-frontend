@@ -74,7 +74,11 @@ export class Communication {
       void import('socket.io-client')
         .then(({ io }) => {
           if (!active) return;
-          const s = (this.socket = io({ transports: ['websocket'], autoConnect: false }));
+          const origin=this.auth.tour().socketOrigin;
+          const s = (this.socket = io(origin,{
+            transports: ['websocket'],autoConnect:false,
+            auth:origin?(done)=>{void this.auth.call<{ticket:string}>('portfolio/socket',{}).then(pass=>done(pass)).catch(()=>done({}))}:undefined
+          }));
           let connectedBefore = false;
           s.on('order:changed', ({ orderId }: { orderId: number }) => this.orderChanges.next(orderId));
           s.on('connect', () => {

@@ -8,10 +8,6 @@
       "destination": "https://wasla-api-ziad.vercel.app/api/:path*"
     },
     {
-      "source": "/socket.io/:path*",
-      "destination": "https://wasla-api-ziad.vercel.app/socket.io/:path*"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

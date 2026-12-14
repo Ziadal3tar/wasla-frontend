@@ -121,11 +121,12 @@ export class AccountService {
   readonly signedIn = computed(() => !!this.current());
   readonly adminUsers = computed(() => (this.demo && this.admin() ? Object.values(this.users.value()) : []));
 
-  readonly tour=signal<{visitors:{phone:string;password:string;role:string}[];phrases:string[]}>({visitors:[],phrases:[]});
+  readonly tour=signal<{restore?:boolean;socketOrigin?:string;visitors:{phone:string;password:string;role:string}[];phrases:string[]}>({visitors:[],phrases:[]});
   readonly portfolio=computed(()=>this.tour().visitors.length>0);
   async init() {
     if (this.demo) return;
-    await Promise.all([this.restore(true),this.call<ReturnType<typeof this.tour>>('portfolio').then(r=>this.tour.set(r)).catch(()=>{})]);
+    await this.call<ReturnType<typeof this.tour>>('portfolio').then(r=>this.tour.set(r)).catch(()=>{});
+    if(!this.portfolio()||this.tour().restore!==false)await this.restore(true);
     window.addEventListener('focus', () => void this.restore());
     setInterval(() => {
       if (!document.hidden && this.remote()) void this.restore();
