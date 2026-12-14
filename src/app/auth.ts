@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {LucideDynamicIcon,LucideCar,LucideShieldCheck,LucideUserRound} from '@lucide/angular';
+import { LucideDynamicIcon, LucideCar, LucideShieldCheck, LucideUserRound } from '@lucide/angular';
 import { AccountService, message } from './account.service';
 import { isPhone, phoneNumber } from './demo';
 
@@ -10,12 +10,13 @@ const TITLES = { login: 'ادخل حسابك', register: 'اعمل حساب جد
 
 @Component({
   selector: 'wasla-auth',
-  imports: [FormsModule, RouterLink,LucideDynamicIcon],
+  imports: [FormsModule, RouterLink, LucideDynamicIcon],
   templateUrl: './auth.html',
 })
 export class AuthPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  protected readonly focusRole = this.route.snapshot.fragment;
   protected readonly auth = inject(AccountService);
   protected readonly mode = this.route.snapshot.data['mode'] as Mode;
   protected readonly title = TITLES[this.mode];
@@ -31,21 +32,34 @@ export class AuthPage {
   protected password = '';
   protected code = '';
 
-  protected roles=[
-    {icon:LucideUserRound,name:'العميل',description:'أنشئ طلبًا من المعادي وقارن العروض واختر السائق.'},
-    {icon:LucideCar,name:'السائق',description:'قدّم عرضك على الطلب وتابع التنفيذ حتى الإتمام.'},
-    {icon:LucideShieldCheck,name:'الإدارة',description:'راجع مؤشرات التشغيل والطلبات والتسويات التجريبية.'}
+  protected roles = [
+    { icon: LucideUserRound, name: 'العميل', description: 'أنشئ طلبًا من المعادي وقارن العروض واختر السائق.' },
+    { icon: LucideCar, name: 'السائق', description: 'قدّم عرضك على الطلب وتابع التنفيذ حتى الإتمام.' },
+    {
+      icon: LucideShieldCheck,
+      name: 'الإدارة',
+      description: 'راجع مؤشرات التشغيل والطلبات والتسويات التجريبية.',
+    },
   ];
-  protected pending=signal('');
-  protected copied=signal('');
-  protected async copy(phone:string,password:string){
-    try{await navigator.clipboard.writeText(phone+'\\n'+password);this.copied.set(phone)}
-    catch{this.error.set('حدّد الرقم وكلمة المرور لنسخهما يدويًا.')}
+  protected pending = signal('');
+  protected copied = signal('');
+  protected async copy(phone: string, password: string) {
+    try {
+      await navigator.clipboard.writeText(phone + '\\n' + password);
+      this.copied.set(phone);
+    } catch {
+      this.error.set('حدّد الرقم وكلمة المرور لنسخهما يدويًا.');
+    }
   }
-  protected async enter(phone:string,password:string){
-    if(this.busy())return;
-    this.pending.set(phone);this.phone=phone;this.password=password;this.factor='';
-    await this.submit();this.password='';this.pending.set('');
+  protected async enter(phone: string, password: string) {
+    if (this.busy()) return;
+    this.pending.set(phone);
+    this.phone = phone;
+    this.password = password;
+    this.factor = '';
+    await this.submit();
+    this.password = '';
+    this.pending.set('');
   }
   private safeNext(path: string | null): string {
     return path &&
@@ -66,7 +80,7 @@ export class AuthPage {
     this.busy.set(true);
     try {
       const phone = phoneNumber(this.phone);
-      const credentials = { ...(this.factor?{factor:this.factor}:{}),phone, password: this.password };
+      const credentials = { ...(this.factor ? { factor: this.factor } : {}), phone, password: this.password };
 
       if (this.mode === 'recover') {
         await this.auth.recover('auth/reset', { ...credentials, code: this.code });
@@ -78,7 +92,13 @@ export class AuthPage {
         'auth/' + this.mode,
         this.mode === 'login' ? credentials : { ...credentials, name: this.name.trim() || undefined },
       );
-      await this.router.navigateByUrl(this.auth.admin() ? '/admin' : this.auth.portfolio()&&this.auth.remote()?.driver?'/drive':this.next);
+      await this.router.navigateByUrl(
+        this.auth.admin()
+          ? '/admin'
+          : this.auth.portfolio() && this.auth.remote()?.driver
+            ? '/drive'
+            : this.next,
+      );
     } catch (e) {
       this.error.set(message(e));
     } finally {

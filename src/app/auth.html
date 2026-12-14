@@ -5,7 +5,7 @@
       <p>استكشف جميع مميزات المنصة باستخدام أحد الحسابات التجريبية دون الحاجة إلى إنشاء حساب جديد.</p>
       <div class="tour-grid">
         @for(v of auth.tour().visitors;track v.role;let i=$index){
-          <article class="panel" [id]="v.role">
+          <article class="panel" [id]="v.role" [class.tour-focus]="focusRole===v.role">
             <h2><svg [lucideIcon]="roles[i].icon" [size]="24" aria-hidden="true"/> {{roles[i].name}}</h2>
             <p>{{roles[i].description}}</p>
             <dl><dt>الموبايل</dt><dd dir="ltr">{{v.phone}}</dd><dt>كلمة المرور</dt><dd dir="ltr">{{v.password}}</dd></dl>
