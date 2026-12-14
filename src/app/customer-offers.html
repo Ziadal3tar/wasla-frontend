@@ -1,0 +1,98 @@
+@let data = order().request;
+<section class="panel flow-stack detail-feedback" aria-label="عروض السواقين">
+  @if (order().confirmation; as result) {
+    <div class="compact-row">
+      <h2>تم تأكيد اختيارك</h2>
+      <strong>{{ money(result.pricePiasters) }}</strong>
+    </div>
+    <p>
+      {{ result.driver }} · {{ result.vehicle }} ·
+      <a class="text-link" [href]="'tel:' + result.phone"
+        ><bdi dir="ltr">{{ result.phone }}</bdi></a
+      >
+    </p>
+    <p>
+      {{ data.timing === 'scheduled' ? 'ميعاد الخدمة' : 'الوصول المتوقع' }}
+      {{ date(result.arrivalAt) }} بتوقيت مصر
+    </p>
+    @if (data.payment === 'wallet') {
+      <p>
+        @if (result.walletPhone) {
+          رقم المحفظة المصرّح به <bdi dir="ltr">{{ result.walletPhone }}</bdi> غير موثّق.
+        }
+        اتأكد من رقم المحفظة مع السائق قبل أي تحويل. وصلة لا تنفّذ التحويل.
+      </p>
+    }
+  } @else {
+    <div class="compact-row">
+      <h2>عروض السواقين</h2>
+      <button type="button" class="button secondary" [disabled]="busy()" (click)="refresh()">
+        تحديث العروض
+      </button>
+    </div>
+    @if(order().invitation;as invite){
+      <div class="flow-stack" aria-live="polite">
+        @if(invite.state==='published'){<p class="feedback">تم نشر نفس الطلب للسائقين المؤهلين.</p>}
+        @else {
+          <strong>طلب مباشر إلى {{invite.name}}</strong>
+          @switch(invite.state){
+            @case('waiting'){<p>بانتظار الرد حتى {{date(invite.replyUntil)}} بتوقيت مصر. الطلب خاص حتى توافق على نشره.</p>}
+            @case('offered'){
+              <p>وصل رد السائق. تقدر تختار العرض طالما متاح وصالح، حتى بعد مهلة الرد.</p>
+              @if(!busy() && !choices().length && invite.offerUntil){
+                <p>السائق غير متاح حاليًا. تقدر تنشر الطلب بعد انتهاء العرض في {{ date(invite.offerUntil) }} بتوقيت مصر.</p>
+              }
+            }
+            @case('declined'){<p>اعتذر السائق. الطلب لسه خاص.</p>}
+            @case('timeout'){<p>انتهت مهلة الرد. الطلب لسه خاص.</p>}
+            @case('offerExpired'){<p>انتهت صلاحية العرض. الطلب لسه خاص.</p>}
+          }
+          @if(['declined','timeout','offerExpired'].includes(invite.state)){
+            <button class="button primary" [disabled]="busy()" (click)="publish()">اعرض الطلب على باقي السائقين</button>
+          }
+        }
+      </div>
+    }
+    @if (data.kind === 'shopping') {
+      <p>
+        السعر المعروض للتوصيل فقط.
+        {{ data.funding === 'customer' ? 'العميل يموّل الشراء مقدمًا' : 'السائق يدفع مؤقتًا' }}.
+      </p>
+    }
+    @if (choices().length) {
+      <fieldset class="flow-stack offer-fieldset" [disabled]="busy()">
+        <legend class="sr-only">اختار عرض واحد</legend>
+        @for (q of choices(); track q.id) {
+          <label class="offer-option">
+            <input type="radio" name="offer" [checked]="selected()?.id === q.id" (change)="selected.set(q)" />
+            <span
+              ><strong>{{ q.driver }}</strong
+              ><small
+                >{{ ratingLabel(q.rating) }} ·
+                @if (data.timing === 'scheduled') {
+                  ميعاد الخدمة {{ date(data.scheduledAt) }} بتوقيت مصر · الطريق {{ q.eta }} دقيقة
+                } @else {
+                  الوصول خلال {{ q.eta }} دقيقة من التأكيد
+                }</small
+              ><wasla-badges [badges]="q.badges"/><small>صالح لحد {{ date(q.expiresAt) }} بتوقيت مصر</small></span
+            >
+            <strong>{{ money(q.pricePiasters) }}</strong>
+          </label>
+        }
+      </fieldset>
+      <div>
+        <button type="button" class="button primary" [disabled]="!selected() || busy()" (click)="confirm()">
+          تأكيد اختيار السائق
+        </button>
+      </div>
+    } @else if (!busy()) {
+      <p>مفيش عروض متاحة حاليًا.</p>
+    }
+    @if (busy()) {
+      <p role="status">جاري التحديث…</p>
+    }
+  }
+  @if (feedback()) {
+    <p class="feedback warning" role="alert">{{ feedback() }}</p>
+  }
+</section>

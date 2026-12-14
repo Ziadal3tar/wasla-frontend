@@ -1,0 +1,110 @@
+<header class="admin-heading">
+  <p class="flow-kicker">إدارة وصلة</p>
+  <h1 tabindex="-1">نظرة عامة</h1>
+</header>
+@if (error()) {
+  <p role="alert" class="feedback warning">{{ error() }}</p>
+  <button class="button" (click)="load()">حاول مرة أخرى</button>
+} @else if (data(); as d) {
+  @let m = d.metrics;
+  @if (allowed(m)) {
+    <section class="panel admin-action">
+      <h2 id="priority-title">محتاج إجراء</h2>
+      @if (!hasTask(m)) {
+        <p>لا توجد عناصر تحتاج قرارك حاليًا.</p>
+      }
+      <div class="tasks">
+        @for (k of tasks; track k) {
+          @if (m[k] > 0) {
+            <a
+              [routerLink]="link(k)"
+              [class.urgent]="k === 'urgent'"
+              [attr.data-metric]="k"
+              [attr.data-value]="m[k]"
+            >
+              <strong>{{ num.format(m[k]) }}</strong><b>{{ cards[k][1] }}</b
+              ><small>{{ cards[k][2] }} ←</small>
+            </a>
+          }
+        }
+      </div>
+      <div class="clear-tasks">
+        @for (k of tasks; track k) {
+          @if (m[k] === 0) {
+            <a [routerLink]="link(k)" [attr.data-metric]="k" data-value="0" [title]="cards[k][2]"
+              >{{ cards[k][1] }} · ٠</a
+            >
+          }
+        }
+      </div>
+      @if (m["waiting"] !== undefined) {
+        <p>
+          <a class="text-link" [routerLink]="link('waiting')"
+            >بانتظار رد المستخدم · {{ num.format(m["waiting"]) }}</a
+          >
+          · خارج قائمة القرار
+        </p>
+        @if (m["urgent"] && m["appealed"]) {
+          <small>الاعتراض العاجل يظهر أيضًا ضمن البلاغات العاجلة.</small>
+        }
+      }
+    </section>
+  } @else {
+    <p>لا توجد صلاحيات لعرض مؤشرات الإدارة.</p>
+  }
+  @if (m["active"] !== undefined || m["paid"] !== undefined) {
+    <section class="panel admin-filter">
+      <label class="field"
+        >فترة الطلبات والحركات · القاهرة
+        <select name="period" [(ngModel)]="period" (change)="load()">
+          <option value="all">كل الفترات</option>
+          <option value="today">اليوم</option>
+          <option value="week">آخر ٧ أيام شاملة اليوم</option>
+        </select>
+      </label>
+      @if (m["active"] !== undefined) {
+        <label class="field"
+          >قرية بداية الطلب<select name="originVillage" [(ngModel)]="village" (change)="load()">
+            <option value="">كل القرى</option>
+            @for (v of d.villages; track v.id) {
+              <option [value]="v.id">{{ v.name }}</option>
+            }
+          </select></label
+        >
+        <label class="field"
+          >خدمة الطلب<select name="service" [(ngModel)]="kind" (change)="load()">
+            <option value="">كل الخدمات</option>
+            @for (s of kinds; track s) {
+              <option [value]="s">{{ services[s].label }}</option>
+            }
+          </select></label
+        >
+      }
+    </section>
+  }
+  @for (g of groups; track g.label) {
+    @if (m[g.keys[0]] !== undefined) {
+      <section>
+        <h2>{{ g.label }}</h2>
+        <div class="admin-metrics">
+          @for (k of g.keys; track k) {
+            <a
+              class="panel admin-metric admin-metric-link"
+              [routerLink]="link(k)"
+              [queryParams]="params(k)"
+              [attr.data-metric]="k === 'joining' ? 'reviewing' : k"
+              [attr.data-value]="m[k]"
+            >
+              <span>{{ k === "joining" ? "سائقون قيد المراجعة" : cards[k][1] }}</span>
+              <strong>{{ cards[k][0] === "finance" ? money(m[k]) : num.format(m[k]) }}</strong>
+            </a>
+          }
+        </div>
+        <p class="muted">{{ g.note }}</p>
+      </section>
+    }
+  }
+  <button class="button secondary" (click)="load()">تحديث الأرقام</button>
+} @else {
+  <p role="status">جارٍ تحميل المؤشرات…</p>
+}

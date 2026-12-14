@@ -1,0 +1,210 @@
+<div class="container flow-page">
+  <a class="back-link text-link" routerLink="/" fragment="services">كل الخدمات</a>
+  @if(platform.loadError()){<p class="feedback warning" role="alert">{{platform.loadError()}}</p>}
+  @if (data; as draft) {
+    <header class="flow-heading">
+      <div class="flow-kicker">{{ services[draft.kind].label }}</div>
+      <h1 tabindex="-1">{{ review() ? 'راجع طلبك' : 'طلب ' + services[draft.kind].label }}</h1>
+      <p>{{ review() ? 'اتأكد من العناوين، الميعاد والتكلفة قبل الإرسال.' : repeat() ? 'نسخنا بيانات الطلب السابق. عدّل اللي تحتاجه وراجع الطلب قبل الإرسال.' : 'املأ تفاصيل الطلب وبعدها راجعها مرة أخيرة.' }}</p>
+      @if(source;as previous){
+        <section class="panel flow-stack" data-repeat>
+          <strong>مسوّدة جديدة من طلب #{{previous.id}} · العناوين من وقت الطلب السابق</strong>
+          <p>السعر المقترح السابق {{currency(previous.pricePiasters/100)}} @if(previous.agreedPiasters!==null){ · السعر المتفق عليه سابقًا {{currency(previous.agreedPiasters/100)}} }</p>
+          <p>راجع {{draft.kind==='shopping'?'الميزانية وأجرة التوصيل والتمويل':'السعر'}} وطريقة الدفع. هنبدأ طلب جديد بدون سائق محدد.</p>
+          @if(previous.scheduled){<p>اختار ميعاد جديد بتوقيت مصر أو غيّر الطلب لفوري.</p>}
+          @if(previous.request.other;as person){<p>المستفيد السابق {{person.name}} · <bdi>{{person.phone}}</bdi> — راجع البيانات قبل الإرسال.</p>}
+          @if(draft.kind==='parcel'){<p>راجع اسم المستلم ورقمه ومين هيدفع.</p>}
+        </section>
+      }
+    </header>
+    <div class="flow-layout">
+      <div class="flow-stack">
+        @if (review()) {
+          <section class="panel flow-stack" aria-labelledby="review-title">
+            <h2 id="review-title">ملخص الطلب</h2>
+            <wasla-request-summary [request]="draft" />
+            @if (draft.favorite) {
+              <p class="muted">{{ draft.directToFavorite ? 'طلب مباشر إلى ' : 'السواق المفضل: ' }}{{ favoriteName(draft.favorite) }}</p>
+            }
+            @if (!auth.demo && draft.favorite) {
+              @if (checked() && !attempt) {<p class="feedback">متاح لهذا الطلب وقت المراجعة. هنتأكد تاني عند الإرسال.</p>}
+              <p>هنعرض الطلب عليه وحده لمدة {{platform.policy().directMinutes}} دقيقة للرد. مش هيتنشر لباقي السائقين إلا بموافقتك.</p>
+            }
+            @if (!attempt && needsVerification(draft) && auth.signedIn()) {
+              <div class="feedback warning">
+                <strong>الطلب محتاج توثيق</strong>
+                <p>ميزانيتك أعلى من حد مراجعة الهوية {{ currency(limit()) }}. المسوّدة محفوظة لحد ما تكمّل التوثيق.</p>
+                <a class="text-link" routerLink="/verification" [queryParams]="{ next: draftUrl(draft.kind) }">روح لحالة التوثيق</a>
+              </div>
+            }
+            @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+            <div class="action-row">
+              @if (!auth.signedIn()) {
+                <button class="button primary" type="button" (click)="submit(draft)">ادخل حسابك وكمّل الطلب</button>
+              } @else if (attempt || !needsVerification(draft)) {
+                <button class="button primary" type="button" [disabled]="busy()" (click)="submit(draft)">{{busy() ? "جاري تأكيد الطلب…" : attempt ? "إعادة محاولة الإرسال" : "أرسل الطلب"}}</button>
+              }
+              <button class="button secondary" type="button" [disabled]="!!attempt || busy()" (click)="edit()">عدّل البيانات</button>
+            </div>
+          </section>
+        } @else {
+          <form class="flow-stack" (ngSubmit)="openReview(draft)" (input)="saveAfterInput()" (change)="saveAfterInput()" ngNativeValidate>
+            @for (side of addressSides; track side) {
+              <datalist [id]="'villages-'+side">
+                @for (village of platform.villages(); track village.id) {
+                  @if (platform.villageEnabled(village.name) && (side==='pickup' || !platform.area(draft.pickup.village) || !platform.routeIssue(draft.pickup.village,village.name))) {
+                    <option [value]="village.name">{{ village.area }}</option>
+                  }
+                }
+              </datalist>
+            }
+            <section class="panel flow-stack" aria-labelledby="locations-title">
+              <h2 id="locations-title">العناوين</h2>
+              @if(!auth.demo&&auth.current()){
+                <p class="muted">تعديل العنوان هنا يخص الطلب ده بس. <a class="text-link" routerLink="/addresses">إدارة العناوين المحفوظة</a></p>
+                @if(customer.addressError()){<p class="feedback warning">{{customer.addressError()}}</p>}
+              }
+              @if(routeWarning(draft);as warning){<p class="feedback warning" data-route-warning>{{warning}}</p>}
+              @for (side of addressSides; track side) {
+                <fieldset class="form-grid form-columns address-fields">
+                  <legend>{{ side === 'pickup' ? services[draft.kind].pickupLabel : services[draft.kind].destinationLabel }}</legend>
+                  @if(draft.kind==='shopping' && side==='pickup'){<p class="muted full">اختار قرية بدء الشراء حتى لو هتسيب اختيار المحل للسائق.</p>}
+                  @if (customer.addresses().length) {
+                    <label class="field full">اختار عنوان محفوظ
+                      <select [attr.name]="side+'-saved'" (change)="setAddress(side, $any($event.target).value); $any($event.target).value=''">
+                        <option value="">انسخ عنوان للمسوّدة</option>
+                        @for (item of customer.addresses(); track item.id) { <option [value]="item.id">{{ item.label }}</option> }
+                      </select>
+                    </label>
+                  }
+                  <label class="field">{{side==="pickup" && draft.kind==="shopping" ? "قرية بدء الشراء" : "القرية أو المنطقة"}}<input [name]="side + '-village'" [attr.name]="side + '-village'" [attr.list]="'villages-'+side" [(ngModel)]="draft[side].village" (ngModelChange)="draft[side].villageId=undefined;draft[side].area=undefined" required maxlength="75"></label>
+                  <label class="field">العلامة المميزة {{side==="pickup" && draft.kind==="shopping" ? "(اختياري)" : ""}}<input [name]="side + '-landmark'" [attr.name]="side + '-landmark'" [(ngModel)]="draft[side].landmark" [required]="side!=='pickup'||draft.kind!=='shopping'" maxlength="100"></label>
+                  @if(!auth.demo){
+                    <label class="field">العنوان التفصيلي (اختياري)<input [name]="side+'-street'" [attr.name]="side+'-street'" [(ngModel)]="draft[side].street" maxlength="200"></label>
+                    <label class="field">ملاحظات الوصول (اختياري)<input [name]="side+'-notes'" [attr.name]="side+'-notes'" [(ngModel)]="draft[side].notes" maxlength="250"></label>
+                  }
+                </fieldset>
+              }
+            </section>
+            <section class="panel flow-stack" aria-labelledby="kind-title">
+              <h2 id="kind-title">تفاصيل {{ services[draft.kind].label }}</h2>
+              @switch (draft.kind) {
+                @case ('ride') {
+                  <div class="form-grid form-columns">
+                    <label class="field">عدد الركاب<input name="passengers" type="number" [(ngModel)]="draft.passengers" required min="1" max="20" step="1"></label>
+                    <label class="field">الأمتعة <span class="optional">اختياري</span><input name="luggage" [(ngModel)]="draft.luggage" maxlength="150" placeholder="مثال: شنطتين"></label>
+                  </div>
+                }
+                @case ('parcel') {
+                  <div class="form-grid form-columns">
+                    <label class="field full">وصف الطرد<textarea name="parcelDescription" [(ngModel)]="draft.parcelDescription" required maxlength="250" rows="2"></textarea></label>
+                    <label class="field">اسم المستلِم<input name="recipientName" [(ngModel)]="draft.recipientName" required maxlength="70"></label>
+                    <label class="field">موبايل المستلِم<input name="recipientPhone" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.recipientPhone" required maxlength="20"></label>
+                    <label class="field">مين هيدفع؟
+                      <select name="payer" [(ngModel)]="draft.payer"><option value="sender">المُرسل</option><option value="recipient">المستلِم</option></select>
+                    </label>
+                  </div>
+                }
+                @case ('shopping') {
+                  <div class="flow-stack">
+                    <fieldset class="flow-stack product-fields">
+                      <legend>قائمة المنتجات</legend>
+                      @for (item of draft.products; track item; let index = $index) {
+                        <div class="product-row">
+                          <label class="field">المنتج {{ index + 1 }}<input [name]="'product-' + index" [attr.name]="'product-' + index" [(ngModel)]="item.name" required maxlength="80"></label>
+                          <label class="field">الكمية<input [name]="'quantity-' + index" [attr.name]="'quantity-' + index" type="number" [(ngModel)]="item.quantity" required min="1" max="999" step="1"></label>
+                          @if (draft.products.length > 1) {
+                            <button class="button secondary" (click)="removeProduct(index)" type="button" [attr.aria-label]="'احذف المنتج ' + (index + 1)">احذف</button>
+                          }
+                        </div>
+                      }
+                    </fieldset>
+                    <div><button class="button secondary" type="button" [disabled]="draft.products.length>=100" (click)="addProduct()">أضف منتج</button></div>
+                    <div class="form-grid form-columns">
+                      <label class="field">ميزانية المشتريات بالجنيه<input name="budget" type="number" [(ngModel)]="draft.budget" required min="1" max="100000" step="0.01"></label>
+                      <label class="field">المحل <span class="optional">اختياري</span><input name="shop" [(ngModel)]="draft.shop" maxlength="100"></label>
+                      <label class="field">تمويل المشتريات
+                        <select name="funding" [(ngModel)]="draft.funding">
+                          <option [ngValue]="undefined">السواق يدفع مؤقتًا</option><option value="customer">العميل يمول مقدمًا</option>
+                        </select>
+                      </label>
+                      <label class="field full">لو منتج مش متاح
+                        <select name="alternatives" [(ngModel)]="draft.alternatives">
+                          <option value="ask">اسألني قبل الاستبدال</option><option value="skip">تخطّى المنتج غير المتاح</option>
+                        </select>
+                      </label>
+                    </div>
+                    @if (needsVerification(draft)) {
+                      <p class="feedback warning">ميزانية المشتريات فوق {{ currency(limit()) }}. الحساب محتاج توثيق قبل إرسال الطلب.</p>
+                    }
+                  </div>
+                }
+              }
+            </section>
+            <section class="panel flow-stack" aria-labelledby="timing-title">
+              <h2 id="timing-title">الميعاد والدفع</h2>
+              <div class="form-grid form-columns">
+                <label class="field">وقت التنفيذ
+                  <select name="timing" [(ngModel)]="draft.timing"><option value="now">طلب فوري</option><option value="scheduled">حجز مسبق</option></select>
+                </label>
+                @if (draft.timing === 'scheduled') {
+                  <label class="field">تاريخ ووقت الحجز بتوقيت مصر<input name="scheduledAt" type="datetime-local" [(ngModel)]="draft.scheduledAt" required></label>
+                }
+                <label class="field">{{ draft.kind === 'ride' ? 'السعر المقترح للمشوار بالجنيه' : 'أجرة التوصيل المقترحة بالجنيه' }}
+                  <input name="proposedPrice" type="number" [(ngModel)]="draft.proposedPrice" required min="1" max="100000" step="0.01">
+                </label>
+                <label class="field">طريقة الدفع
+                  <select name="payment" [(ngModel)]="draft.payment"><option value="cash">نقدًا</option><option value="wallet">محفظة إلكترونية (التحويل خارج وصلة)</option></select>
+                </label>
+                @if (!auth.demo && (savedDrivers().length || draft.favorite)) {
+                  <label class="field">مين يستقبل الطلب؟
+                    <select name="favorite" [(ngModel)]="draft.favorite" (ngModelChange)="draft.directToFavorite=!!$event">
+                      <option value="">طلب عام للسائقين المتاحين</option>
+                      @for (d of savedDrivers(); track d.driverId) { <option [value]="d.driverId">طلب مباشر إلى {{ d.name }}</option> }
+                    </select>
+                  </label>
+                  @if(draft.favorite){<p class="muted">طلب مباشر إلى {{favoriteName(draft.favorite)}}. هنراجع التوفر قبل الإرسال.</p>}
+                }
+                @if (auth.demo && customer.favorites().length) {
+                  <label class="field">السواق المفضل <span class="optional">اختياري</span>
+                    <select name="favorite" [(ngModel)]="draft.favorite">
+                      <option value="">أي سواق متاح</option>
+                      @for (driver of customer.favorites(); track driver.id) { <option [value]="driver.id">{{ driver.name }}</option> }
+                    </select>
+                  </label>
+                  @if (draft.favorite) {
+                    <label class="check-field full"><input name="directToFavorite" type="checkbox" [(ngModel)]="draft.directToFavorite"> ابعت الطلب مباشرة للسواق المفضل</label>
+                  }
+                }
+                <label class="check-field full"><input name="forOther" type="checkbox" [(ngModel)]="draft.forOther"> الطلب لشخص تاني</label>
+                @if (draft.forOther) {
+                  <label class="field">اسم الشخص<input name="otherName" [(ngModel)]="draft.otherName" required maxlength="70"></label>
+                  <label class="field">موبايل الشخص<input name="otherPhone" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.otherPhone" required maxlength="20"></label>
+                }
+              </div>
+            </section>
+            @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+            <div class="action-row"><button class="button primary" type="submit" [disabled]="busy()">{{busy() ? "جاري مراجعة التوفر…" : "راجع الطلب"}}</button></div>
+          </form>
+        }
+      </div>
+      <aside class="panel flow-aside">
+        <h2>بعد الإرسال</h2>
+        <ol class="small-steps">
+          <li>طلبك يظهر في «طلباتي».</li>
+          <li>راجع عروض السواقين واختار المناسب.</li>
+          <li>تابع التحديثات من تفاصيل الطلب.</li>
+        </ol>
+        @if (draft.kind === 'shopping') {
+          <p class="muted">ميزانية المنتجات تُعرض لوحدها. أجرة التوصيل بتتأكد بعد اختيار عرض السواق.</p>
+        }
+      </aside>
+    </div>
+  } @else if(sourceError){
+    <p class="feedback warning" role="alert">{{sourceError}}</p><a class="text-link" routerLink="/orders">طلباتي</a>
+  } @else {
+    <h1 tabindex="-1">الخدمة دي مش موجودة</h1>
+    <p>اختار واحدة من خدمات وصلة من الرئيسية.</p>
+  }
+</div>
+

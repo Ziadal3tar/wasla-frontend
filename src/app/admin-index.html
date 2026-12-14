@@ -1,0 +1,157 @@
+<wasla-admin-frame>
+ @if(!api.accounts.demo&&mode==='audit'){<wasla-admin-audit/>}@else if(!api.accounts.demo && mode==='home'){<wasla-dashboard/>} @else if(!api.accounts.demo && mode==='appeals'){<wasla-discipline [admin]="true"  />} @else if(!api.accounts.demo && mode==='tickets'){ <wasla-tickets [admin]="true"  /> } @else if(!api.accounts.demo && (mode==='finance'||mode==='settlements')){
+ <wasla-live-finance [mode]="mode"  />
+ }@else{
+  <header class="admin-heading"><p class="flow-kicker">إدارة المنصة</p><h1 tabindex="-1">{{ page[0] }}</h1><p>{{ page[1] }}</p></header>
+  @if (mode === 'home') {
+    <section class="panel flow-stack admin-action" aria-labelledby="priority-title">
+      <h2 id="priority-title">محتاج إجراء</h2>
+      <div class="admin-queue">
+        @for (item of queue(); track item.name) {
+          <a [routerLink]="item.path" [queryParams]="{ filter: item.filter }">
+            <strong>{{ number.format(item.count) }}</strong><span>{{ item.name }}</span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+  @if(error()){<p class="feedback warning" role="alert">{{error()}}</p>}
+  <section class="panel admin-filter" aria-label="بحث وفلاتر">
+    @if (mode !== 'home') {
+      <label class="field">بحث<input name="adminSearch" type="search" [ngModel]="q()" (ngModelChange)="search($event)" placeholder="{{ mode === 'orders' ? 'رقم الطلب أو قرية أو موبايل العميل' : 'ابحث بالاسم أو الرقم أو النص' }}"></label>
+    }
+    @if (mode === 'home' || mode === 'orders') {
+      <label class="field">{{mode==='orders'&&!api.accounts.demo?'قرية البداية':'القرية'}}<select name="adminVillage" [ngModel]="village()" (ngModelChange)="village.set($event)"><option value="">كل القرى</option>
+        @for (name of villageOptions(); track name) { <option [value]="name">{{ name }}</option> }</select></label>
+      <label class="field">الخدمة<select name="adminKind" [ngModel]="kind()" (ngModelChange)="kind.set($event)"><option value="">كل الخدمات</option>
+        @for (key of kinds; track key) { <option [value]="key">{{ services[key].label }}</option> }</select></label>
+    }
+    @if (mode === 'home' || mode === 'orders' || mode === 'audit') {
+      <label class="field">الفترة<select name="adminPeriod" [ngModel]="period()" (ngModelChange)="period.set($event)"><option value="all">كل الفترات</option><option value="today">اليوم</option><option value="week">آخر ٧ أيام</option></select></label>
+    }
+    @switch (mode) {
+      @case ('orders') {
+        <label class="field">حالة الطلب<select [ngModel]="filter()" (ngModelChange)="filter.set($event)">
+          @for (key of ['all','active','upcoming','completed','cancelled']; track key) { <option [value]="key">{{ $any(orderLabels)[key] }}</option> }
+        </select></label>
+        <label class="field">يوم الطلب أو الحجز<input type="date" [ngModel]="day()" (ngModelChange)="day.set($event)"></label>
+      }
+      @case ('users') {
+        <label class="field">حالة التوثيق<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="all">كل الحالات</option>
+          @for (key of ['pending','verified','unverified','needs-info','rejected']; track key) { <option [value]="key">{{ verification(key) }}</option> }</select></label>
+      }
+      @case ('drivers') {
+        <label class="field">حالة السائق<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="all">كل السائقين</option><option value="review">انضمام يحتاج مراجعة</option>
+          <option value="changes">تعديلات قيد المراجعة</option><option value="approved">معتمد</option><option value="suspended">موقوف</option><option value="rejected">مرفوض</option></select></label>
+      }
+      @case ('settlements') {
+        <label class="field">حالة التسوية<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="all">كل الحالات</option>
+          @for (key of ['pending','approved','rejected']; track key) { <option [value]="key">{{ settlementState(key) }}</option> }</select></label>
+      }
+      @case ('tickets') {
+        <label class="field">حالة البلاغ<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="all">كل الحالات</option><option value="urgent">عاجل ومفتوح</option>
+          @for (key of ['open','reviewing','closed']; track key) { <option [value]="key">{{ ticketStatus(key) }}</option> }</select></label>
+      }
+      @case ('appeals') {
+        <label class="field">حالة الاعتراض<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="all">الكل</option><option value="none">بدون اعتراض</option>
+          <option value="pending">معلق</option><option value="accepted">مقبول</option><option value="rejected">مرفوض</option></select></label>
+      }
+    }
+  </section>
+
+  @switch (mode) {
+    @case ('home') {
+      @let data = totals();
+      <div class="admin-metrics">
+        @for (item of [
+          {key:'active', title:'طلبات نشطة', count:data.active}, {key:'upcoming', title:'حجوزات قادمة', count:data.upcoming},
+          {key:'completed', title:'طلبات مكتملة', count:data.completed}, {key:'cancelled', title:'طلبات ملغاة', count:data.cancelled}
+        ]; track item.key) {
+          <a class="panel admin-metric admin-metric-link" routerLink="/admin/orders" [queryParams]="{filter:item.key,village:village(),kind:kind(),period:period()}">
+            <span>{{ item.title }}</span><strong>{{ number.format(item.count) }}</strong></a>
+        }
+        <div class="panel admin-metric"><span>سائقون متاحون الآن</span><strong>{{ number.format(data.available) }}</strong><small>حسب القرية والخدمة</small></div>
+      </div>
+      <section class="panel flow-stack admin-finance"><h2>الوضع المالي</h2>
+        <dl class="summary-grid admin-summary">
+          <div><dt>عمولة سُجّلت عند إتمام طلب</dt><dd>{{ money(data.charged) }}</dd><small>حسب القرية والخدمة والفترة</small></div>
+          <div><dt>مبالغ حصّلتها الإدارة</dt><dd>{{ money(data.paid) }}</dd><small>تسويات معتمدة حسب قرية السائق والفترة</small></div>
+          <div><dt>المديونية الحالية</dt><dd>{{ money(data.debt) }}</dd><small>رصيد حالي حسب قرية السائق</small></div>
+          <div><dt>تسويات قيد المراجعة</dt><dd>{{ money(data.pending) }}</dd><small>تسويات لم تُحصّل بعد</small></div>
+        </dl>
+        <div><a class="text-link" routerLink="/admin/finance">افتح كشف المالية</a></div>
+      </section>
+    }
+    @case ('orders') {
+      @if(more()){<p>البحث برقم الطلب في السجل كله، وباقي الفلاتر للطلبات المحملة. <button class="text-link" [disabled]="loading()" (click)="older()">تحميل طلبات أقدم</button></p>}
+      <div class="admin-table">
+        <div class="admin-row admin-table-head" aria-hidden="true"><strong>الطلب</strong><strong>المسار</strong><strong>الحالة</strong><strong>الموعد</strong><strong>التفاصيل</strong></div>
+        @for (item of orders(); track item.id) {
+          <article class="admin-row">
+            <div><h2>{{ services[item.request.kind].label }} <bdi>#{{ item.id }}</bdi></h2><p>العميل <bdi>{{ item.customer }}</bdi></p></div>
+            <div>{{ item.request.pickup.village }} ← {{ item.request.destination.village }}</div>
+            <div><span class="order-status" [attr.data-state]="status(item, api.orders.now()).tone">{{ status(item, api.orders.now()).label }}</span></div>
+            <div>{{ item.request.timing === 'scheduled' ? dates(item.request.scheduledAt) : 'فوري · ' + dates(item.created) }}</div>
+            <a class="button secondary" [routerLink]="['/admin/orders',item.id]">تفاصيل <bdi>#{{ item.id }}</bdi></a>
+          </article>
+        } @empty { <p class="panel muted">مفيش طلبات تطابق البحث والفلاتر الحالية.</p> }
+      </div>
+    }
+    @case ('users') {
+      <div class="admin-card-grid">@for (item of users(); track item.phone) {
+        <article class="panel flow-stack"><div class="compact-row"><h2>{{ item.name }}</h2><span class="order-status">{{ verification(item.verification) }}</span></div>
+          <p><bdi dir="ltr">{{ item.phone }}</bdi></p><div><a class="button secondary" [routerLink]="['/admin/users',item.phone]">ملف العميل</a></div></article>
+      } @empty { <p class="panel muted">مفيش عملاء مطابقين للبحث.</p> }</div>
+    }
+    @case ('drivers') {
+      <div class="admin-card-grid">@for (item of drivers(); track item.id) {
+        <article class="panel flow-stack"><div class="compact-row"><h2>{{ item.name }}</h2><span class="order-status">{{ driverLabels[item.status].label }}</span></div>
+          <p>{{ item.village }} · {{ item.vehicle }}</p>
+          @if (item.changeRequest?.status === 'pending') { <p class="feedback">تعديل بيانات ينتظر المراجعة</p> }
+          <div><a class="button secondary" [routerLink]="['/admin/drivers',item.id]">ملف السائق</a></div></article>
+      } @empty { <p class="panel muted">مفيش سائقين مطابقين للفلتر.</p> }</div>
+    }
+    @case ('finance') {
+      <div class="admin-card-grid">@for (item of drivers(); track item.id) {
+        @let funds = api.orders.balanceFor(item.id);
+        <article class="panel flow-stack"><h2>{{ item.name }}</h2><p>{{ item.village }}</p>
+          <dl class="summary-grid"><div><dt>المديونية</dt><dd>{{ money(funds.debt) }}</dd></div><div><dt>المحصّل</dt><dd>{{ money(funds.paid) }}</dd></div>
+            <div><dt>العمولة المسجلة</dt><dd>{{ money(funds.charged) }}</dd></div><div><dt>صافي التصحيحات</dt><dd>{{ money(funds.adjustments) }}</dd></div></dl>
+          <div><a class="button secondary" [routerLink]="['/admin/finance',item.id]">كشف المديونية</a></div></article>
+      } @empty { <p class="panel muted">مفيش حسابات مالية مطابقة للبحث.</p> }</div>
+    }
+    @case ('settlements') {
+      <div class="admin-card-grid">@for (item of settlements(); track item.id) {
+        <article class="panel flow-stack"><div class="compact-row"><h2><bdi>{{ item.id }}</bdi></h2><span class="order-status">{{ settlementState(item.status) }}</span></div>
+          <p>{{ api.drivers.contact(item.driver).name }} · {{ money(item.amount) }}</p><p class="muted">{{ dates(item.time) }}</p>
+          <div><a class="button secondary" [routerLink]="['/admin/settlements',item.id]">مراجعة التسوية</a></div></article>
+      } @empty { <p class="panel muted">مفيش طلبات تسوية مطابقة للفلتر.</p> }</div>
+    }
+    @case ('tickets') {
+      <div class="admin-card-grid">@for (item of tickets(); track item.id) {
+        <article class="panel flow-stack"><div class="compact-row"><h2>{{ item.subject }}</h2>
+          <span class="order-status" [attr.data-state]="item.priority === 'urgent' ? 'offer' : 'neutral'">{{ item.priority === 'urgent' ? 'عاجل' : 'عادي' }}</span></div>
+          <p><bdi>{{ item.id }}</bdi> · {{ ticketStatus(item.status) }} · {{ item.source === 'driver' ? 'سائق' : 'عميل' }}</p>
+          <div><a class="button secondary" [routerLink]="['/admin/tickets',item.id]">افتح السجل</a></div></article>
+      } @empty { <p class="panel muted">مفيش شكاوى أو بلاغات تطابق البحث.</p> }</div>
+    }
+    @case ('appeals') {
+      <div class="admin-card-grid">@for (item of appeals(); track item.id) {
+        <article class="panel flow-stack"><h2><bdi>{{ item.id }}</bdi> · {{ api.drivers.contact(item.driver).name }}</h2>
+          <p>{{ item.kind === 'suspension' ? 'إيقاف قيادة' : 'تنبيه' }} · {{ item.lifted ? 'العقوبة مرفوعة' : item.appeal ? 'فيه اعتراض' : 'بدون اعتراض' }}</p>
+          <div><a class="button secondary" [routerLink]="['/admin/appeals',item.id]">مراجعة الاعتراض</a></div></article>
+      } @empty { <p class="panel muted">مفيش مخالفات أو اعتراضات مطابقة للفلتر.</p> }</div>
+    }
+    @case ('audit') {
+      <div class="admin-table">
+        <div class="admin-row admin-table-head" aria-hidden="true"><strong>العملية</strong><strong>التوقيت</strong><strong>السجل</strong><strong>السبب</strong><strong>التغيير</strong></div>
+        @for (item of audit(); track item.id) {
+          <article class="admin-row"><div><h2>{{ item.action }}</h2><p>{{ item.actor }}</p></div>
+            <div>{{ dates(item.time) }}</div><div><bdi>{{ item.target }}</bdi></div><div>{{ item.reason }}</div><div>{{ item.change }}</div></article>
+        } @empty { <p class="panel muted">مفيش عمليات إدارية تطابق البحث.</p> }
+      </div>
+    }
+  }
+}
+</wasla-admin-frame>
+

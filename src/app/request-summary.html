@@ -1,0 +1,28 @@
+@let data = request();
+<dl class="summary-grid">
+  <div><dt>{{ services[data.kind].pickupLabel }}</dt><dd>{{ address(data.pickup) }}</dd></div>
+  <div><dt>{{ services[data.kind].destinationLabel }}</dt><dd>{{ address(data.destination) }}</dd></div>
+  <div><dt>ميعاد الطلب بتوقيت مصر</dt><dd>{{ data.timing === 'scheduled' ? date(data.scheduledAt) : 'طلب فوري' }}</dd></div>
+  @if (data.kind === 'ride') {
+    <div><dt>الركاب</dt><dd>{{ number.format(data.passengers) }}</dd></div>
+    <div><dt>الأمتعة</dt><dd>{{ data.luggage || 'بدون أمتعة' }}</dd></div>
+  }
+  @if (data.kind === 'parcel') {
+    <div><dt>وصف الطرد</dt><dd>{{ data.parcelDescription }}</dd></div>
+    <div><dt>المستلِم</dt><dd>{{ data.recipientName }} · <bdi dir="ltr">{{ data.recipientPhone }}</bdi></dd></div>
+    <div><dt>مين هيدفع؟</dt><dd>{{ data.payer === 'recipient' ? 'المستلِم' : 'المُرسل' }}</dd></div>
+  }
+  @if (data.kind === 'shopping') {
+    <div><dt>المنتجات</dt><dd><ul class="summary-products">
+      @for (item of data.products; track $index) { <li>{{ item.name }} × {{ number.format(item.quantity) }}</li> }
+    </ul></dd></div>
+    <div><dt>ميزانية المشتريات</dt><dd>{{ currency(data.budget) }}</dd></div>
+    <div><dt>تمويل المشتريات</dt><dd>{{ data.funding === 'customer' ? 'العميل يمول مقدمًا' : 'السواق يدفع مؤقتًا' }}</dd></div>
+    <div><dt>المحل</dt><dd>{{ data.shop || 'أي محل مناسب' }}</dd></div>
+    <div><dt>البدائل</dt><dd>{{ data.alternatives === 'ask' ? 'اسألني قبل الاستبدال' : 'تخطّى المنتج غير المتاح' }}</dd></div>
+  }
+  <div><dt>{{ data.kind === 'ride' ? 'السعر المقترح للمشوار' : 'أجرة التوصيل المقترحة' }}</dt><dd>{{ currency(data.proposedPrice) }}</dd></div>
+  <div><dt>طريقة الدفع</dt><dd>{{ payment[data.payment] }}</dd></div>
+  @if (data.forOther) { <div><dt>الطلب لشخص تاني</dt><dd>{{ data.otherName }} · <bdi dir="ltr">{{ data.otherPhone }}</bdi></dd></div> }
+</dl>
+

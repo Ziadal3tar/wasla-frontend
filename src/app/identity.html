@@ -1,0 +1,136 @@
+<div class="flow-stack">
+  <section class="panel flow-stack">
+    @if (review) {
+      <label class="field"
+        >حالة المستند
+        <select [(ngModel)]="state" (change)="page = 1; load()" [disabled]="busy()">
+          <option value="pending">قيد المراجعة</option>
+          <option value="verified">معتمد</option>
+          <option value="rejected">مرفوض</option>
+          <option value="expired">منتهي الصلاحية</option>
+          <option value="revoked">مسحوب</option>
+        </select>
+      </label>
+    } @else {
+      <h2>مستندات حسابك</h2>
+      <p>صورة الهوية للحساب كله. رخصة القيادة اختيارية ومراجعتها منفصلة عن اعتماد القيادة وتوثيق الهوية.</p>
+      <p class="muted">
+        استخدم صورة اصطناعية فقط في المعاينة. التخزين مشفّر والاطلاع مسجّل. المستندات السابقة محفوظة لحين اعتماد
+        سياسة الاحتفاظ.
+      </p>
+      @if (ready()) {
+        @if (auth.remote()?.driver) {
+          <label class="field"
+            >نوع المستند
+            <select [(ngModel)]="kind" [disabled]="busy()" (change)="pending = undefined; file.value = ''">
+              <option value="identity">بطاقة الهوية</option>
+              <option value="license">رخصة القيادة</option>
+            </select>
+          </label>
+        }
+        <div class="field">
+          صورة واضحة بصيغة PNG أو JPEG حتى ٢ ميجابايت و١٢ مليون بكسل
+          <input
+            #file
+            hidden
+            type="file"
+            accept="image/jpeg,image/png"
+            (change)="choose(file)"
+            [disabled]="busy()"
+          />
+          <button type="button" class="button secondary" [disabled]="busy()" (click)="file.click()">
+            {{ pending ? 'تم اختيار صورة · تغيير الصورة' : 'اختيار صورة' }}
+          </button>
+        </div>
+        @if (latest()) {
+          <p>
+            الإرسال يستبدل النسخة المعلّقة. الاعتماد الساري يستمر حتى انتهاء صلاحيته أو سحبه أو اعتماد البديل.
+          </p>
+        }
+        <button class="button primary" [disabled]="busy() || !pending" (click)="upload()">
+          {{ latest() ? 'إعادة التقديم أو التجديد' : 'إرسال المستند' }}
+        </button>
+      }
+    }
+    <button class="button secondary" [disabled]="busy()" (click)="load()">تحديث الحالة</button>
+    @if (busy()) {
+      <p role="status">جارٍ التنفيذ…</p>
+    }
+    @if (feedback()) {
+      <p class="feedback" role="status">{{ feedback() }}</p>
+    }
+  </section>
+  @for (row of items(); track row.id) {
+    <article class="panel flow-stack">
+      @if (review) {
+        <h2>{{ row.accountName || 'حساب بدون اسم' }}</h2>
+      }
+      <div class="compact-row">
+        <h3>{{ row.kind === 'license' ? 'رخصة القيادة' : 'بطاقة الهوية' }} · نسخة {{ row.revision }}</h3>
+        <span class="state">{{ labels[row.state] }}</span>
+      </div>
+      <p>تاريخ التقديم {{ date.format(toTime(row.submittedAt)) }}</p>
+      @if (row.validUntil) {
+        <p>
+          تاريخ الانتهاء <bdi>{{ row.validUntil }}</bdi> بنهاية اليوم بتوقيت مصر
+        </p>
+      }
+      @if (row.reason) {
+        <p>{{ reasons[row.reason] }}</p>
+      }
+      @if (photo(); as open) {
+        @if (open.id === row.id) {
+          <img [src]="open.src" alt="معاينة خاصة للمستند" />
+          <button class="button secondary" (click)="close()">إخفاء الصورة</button>
+          @if (review) {
+            @if (row.state === 'pending') {
+              <label class="field">تاريخ انتهاء المستند <input type="date" [(ngModel)]="until" /></label>
+              <button
+                class="button primary"
+                [disabled]="busy() || !until"
+                (click)="decide(row.id, 'approve')"
+              >
+                اعتماد بعد المطابقة
+              </button>
+            }
+            <label class="field"
+              >{{ row.state === 'pending' ? 'سبب الرفض' : 'سبب السحب' }}
+              <select [(ngModel)]="reason">
+                @if (row.state === 'pending') {
+                  <option value="unclear">الصورة غير واضحة</option>
+                } @else {
+                  <option value="withdrawn">سحب الاعتماد بطلب صاحبه</option>
+                }
+                <option value="invalid">المستند غير صالح</option>
+                <option value="mismatch">بيانات غير مطابقة</option>
+              </select>
+            </label>
+            <button
+              class="button secondary"
+              [disabled]="busy()"
+              (click)="decide(row.id, row.state === 'pending' ? 'reject' : 'revoke')"
+            >
+              {{ row.state === 'pending' ? 'رفض مع السبب' : 'سحب الاعتماد' }}
+            </button>
+          }
+        }
+      } @else if (row.state === 'pending' || row.state === 'verified') {
+        <button class="button secondary" [disabled]="busy()" (click)="inspect(row)">عرض المستند</button>
+      }
+    </article>
+  } @empty {
+    @if (ready()) {
+      <p class="panel">لا توجد مستندات هنا.</p>
+    }
+  }
+  @if (review && (more || page > 1)) {
+    <div class="action-row">
+      <button class="button secondary" [disabled]="busy() || page === 1" (click)="page = page - 1; load()">
+        السابق
+      </button>
+      <button class="button secondary" [disabled]="busy() || !more" (click)="page = page + 1; load()">
+        التالي
+      </button>
+    </div>
+  }
+</div>

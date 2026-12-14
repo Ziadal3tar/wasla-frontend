@@ -1,0 +1,257 @@
+<div class="container flow-page">
+  <a class="back-link text-link" routerLink="/orders">كل طلباتي</a>
+  @if (order(); as item) {
+    @let info = records() && !item.cancelled && !item.confirmation && !item.invitation
+      ? {label:'استقبال العروض',tone:'waiting',next:'قارن الأسعار ومواعيد الوصول واختار السائق المناسب.'}
+      : status(item, store.now());
+    @let request = item.request;
+    <header class="flow-heading detail-heading">
+      <div>
+        <p class="flow-kicker">طلب <bdi dir="ltr">#{{ item.id }}</bdi></p>
+        <h1 tabindex="-1">{{ services[request.kind].label }}</h1>
+        <p>{{ info.next }}</p>
+      </div>
+      <span class="order-status" [attr.data-state]="info.tone" role="status">{{ info.label }}</span>
+    </header>
+    @if (feedback()) { <p class="feedback detail-feedback" role="status">{{ feedback() }}</p> }
+
+    @if(records()){
+      @if(item.cancelledBeforeAssignmentAt; as at){
+        <p class="feedback" role="status">ألغيت الطلب قبل اختيار السائق · {{date(at)}} بتوقيت مصر</p>
+      } @else {
+        <wasla-customer-offers [order]="item" (updated)="refreshed.set($event)" />
+        @if(!item.confirmation){<wasla-cancel-pending [id]="item.id" (updated)="refreshed.set($event)" />}
+      }
+      @if(item.confirmation&&!item.cancelled){<wasla-share [id]="item.id" [completed]="item.execution?.phase==='completed'"/>}
+      @if(item.execution){<wasla-execution [order]="item" roleName="customer" (updated)="refreshed.set($event)" />}
+      <section class="panel flow-stack"><h2>ملخص الطلب</h2>
+        <wasla-request-summary [request]="request" />
+        <a class="button primary" [routerLink]="['/request', request.kind]" [queryParams]="{repeat:item.id}">اطلب تاني</a>
+        <p>اتسجّل الطلب {{date(item.created)}} بتوقيت مصر</p>
+      </section>
+    } @else {
+    <div class="flow-layout detail-layout">
+      <div class="flow-stack">
+        @if (!item.accepted && !item.cancelled) {
+          <section class="panel flow-stack" aria-labelledby="offers-title">
+            <h2 id="offers-title">عروض السواقين</h2>
+            <p class="muted">صلاحية العرض التجريبي {{ number.format(duration()) }} دقيقة من وقت إرساله.</p>
+            @if (item.direct && !item.direct.released) {
+              <div class="feedback flow-stack">
+                <p>طلب مباشر للسواق {{ store.driver(item.direct.driver).name }}.</p>
+                @if (store.canRelease(item, store.now())) {
+                  <p>{{ item.direct.declined ? 'السواق اعتذر عن الطلب.' : 'مهلة انتظار الرد انتهت.' }}</p>
+                  <div><button class="button primary" type="button" (click)="store.releaseDirect(item.id)">انشر الطلب للسواقين المؤهلين</button></div>
+                } @else { <p>مهلة الرد لحد {{ date(item.direct.expires) }}.</p> }
+              </div>
+            }
+            @if (!item.offers.length && !item.direct) {
+              <p class="feedback">لسه مفيش عروض. تقدر تستقبل عروض من <a class="text-link" routerLink="." fragment="simulation-title">سيناريو المعاينة</a>.</p>
+            } @else if (item.offers.length) {
+              <fieldset class="flow-stack offer-fieldset">
+                <legend class="sr-only">اختار عرض واحد</legend>
+                @for (offer of item.offers; track offer.id) {
+                  @let live = validOffer(offer, store.now());
+                  @let driver = store.driver(offer.driver);
+                  <label class="offer-option" [class.offer-expired]="!live">
+                    <input type="radio" name="offer" [value]="offer.id" [checked]="selected() === offer.id"
+                      [disabled]="!live" (change)="selected.set(offer.id)">
+                    <span><strong>{{ driver.name }}</strong><small>تقييم {{ driver.rating }} · الوصول خلال {{ number.format(offer.eta) }} دقايق</small></span>
+                    <span><strong>{{ currency(offer.price) }}</strong><small>{{ live ? 'صالح لحد ' + date(offer.expires) : 'انتهت الصلاحية' }}</small></span>
+                  </label>
+                }
+              </fieldset>
+              @if (hasValid(item)) {
+                <div class="action-row">
+                  <button type="button" class="button primary" [disabled]="!selected()" (click)="confirmOffer(item)">أكّد العرض المختار</button>
+                </div>
+              } @else {
+                <p class="feedback warning">العروض دي انتهت.
+                  @if (!item.direct) { اطلب عروض جديدة من <a class="text-link" routerLink="." fragment="simulation-title">سيناريو المعاينة</a>. }
+                </p>
+              }
+            }
+          </section>
+        }
+
+        <section class="panel flow-stack" aria-labelledby="tracking-title">
+          <h2 id="tracking-title">متابعة الطلب</h2>
+          @if (request.timing === 'scheduled' && !item.cancelled) { <p class="feedback">الحجز يوم {{ date(request.scheduledAt) }}{{ item.scheduleStarted ? ' · تم بدء الحجز في المعاينة' : '' }}</p> }
+          @if (item.cancelled) {
+            <p>تم إلغاء الطلب، والمتابعة توقفت.</p>
+          } @else {
+            <ol class="tracking-list">
+              @for (step of steps(item); track step; let index = $index) {
+                <li [class.reached]="index <= item.stage" [attr.aria-current]="index === item.stage ? 'step' : null">
+                  <span class="tracking-dot" aria-hidden="true"></span><span>{{ step }}</span>
+                  @if (index === item.stage) { <small>الحالة الحالية</small> }
+                </li>
+              }
+            </ol>
+          }
+        </section>
+
+        @for (adjustment of item.adjustments ?? []; track adjustment.id ?? adjustment.type) {
+          <section class="panel flow-stack">
+            <h2>{{ adjustment.type === 'increase' ? 'زيادة تكلفة المشتريات' : 'بديل للمشتريات' }}</h2>
+            <p>{{ adjustment.text }}</p>
+            @if (adjustment.decision === 'pending' && !item.cancelled) {
+              <div class="action-row">
+                <button class="button primary" type="button" (click)="store.decideAdjustment(item.id, true, adjustment.id)">وافق</button>
+                <button class="button secondary" type="button" (click)="store.decideAdjustment(item.id, false, adjustment.id)">ارفض</button>
+              </div>
+            } @else {
+              <p class="feedback" role="status">{{ item.cancelled && adjustment.decision === 'pending' ? 'الطلب اتلغى قبل القرار.' :
+                adjustment.decision === 'accepted' ? 'وافقت على التعديل.' : adjustment.type === 'replacement' ? 'رفضت البديل. المنتج غير المتاح هيتشال من الفاتورة.' : 'رفضت الزيادة. الزيادة مش هتتحسب في الفاتورة.' }}</p>
+            }
+          </section>
+        }
+
+        @if (item.accepted; as confirmed) {
+          @let driver = store.driver(confirmed.driver);
+          <section class="panel flow-stack" aria-labelledby="contact-title">
+            <h2 id="contact-title">السواق والدفع</h2>
+            <dl class="summary-grid">
+              <div><dt>السواق</dt><dd>{{ driver.name }}</dd></div>
+              <div><dt>رقم التواصل التجريبي</dt><dd><bdi dir="ltr">{{ driver.phone }}</bdi></dd></div>
+              <div><dt>المركبة</dt><dd>{{ driver.vehicle }}</dd></div>
+              <div><dt>{{ request.kind === 'ride' ? 'سعر المشوار' : 'أجرة التوصيل' }}</dt><dd>{{ currency(confirmed.price) }}</dd></div>
+              <div><dt>طريقة الدفع</dt><dd>{{ payments[request.payment] }}</dd></div>
+              @if (request.kind === 'parcel') { <div><dt>المسؤول عن الدفع</dt><dd>{{ request.payer === 'sender' ? 'المُرسل' : 'المستلِم' }}</dd></div> }
+            </dl>
+            @if (request.payment === 'cash') {
+              <p class="muted">الدفع النقدي عند إتمام الخدمة في السيناريو.</p>
+            } @else {
+              <p class="muted">رقم محفظة المعاينة <bdi dir="ltr">{{ driver.phone }}</bdi>. المبلغ ظاهر في الفاتورة، والدفع محاكاة محلية.</p>
+            }
+            <div class="action-row">
+              <button type="button" class="button secondary" [attr.aria-pressed]="customer.isFavorite(driver.id)"
+                (click)="customer.toggleFavorite(driver.id)">{{ customer.isFavorite(driver.id) ? 'شيل من المفضلين' : 'أضف للمفضلين' }}</button>
+              <button type="button" class="button secondary" [attr.aria-expanded]="showInvoice()" (click)="showInvoice.set(!showInvoice())">
+                {{ showInvoice() ? 'اقفل الفاتورة' : 'اعرض الفاتورة' }}
+              </button>
+            </div>
+            @if (showInvoice()) {
+              <div class="feedback invoice">
+                <h3>فاتورة طلب <bdi dir="ltr">#{{ number.format(item.id) }}</bdi></h3>
+                <p>{{ item.cancelled ? 'الطلب ملغي. لا توجد تكلفة مستحقة في المعاينة.' : completed(item) ? 'تم إتمام الخدمة في السيناريو التجريبي.' : 'فاتورة مبدئية لحد إتمام الطلب.' }}</p>
+                @if (!item.cancelled) {
+                  <dl class="summary-grid">
+                    <div><dt>{{ request.kind === 'ride' ? 'المشوار' : 'التوصيل' }}</dt><dd>{{ currency(confirmed.price) }}</dd></div>
+                    @if (request.kind === 'shopping') {
+                      <div><dt>{{ item.actualPurchases === undefined ? 'ميزانية المشتريات' : 'تكلفة المشتريات' }}</dt><dd>{{ currency(item.actualPurchases ?? request.budget) }}</dd></div>
+                    }
+                    @if (item.purchasedProducts; as bought) {
+                      <div><dt>المنتجات اللي اتشرَت</dt><dd>
+                        @if (!bought.length) { مفيش منتجات متاحة. }
+                        @else { <ul class="summary-products">@for (product of bought; track $index) {
+                          <li>{{ product.name }} × {{ number.format(product.quantity) }}</li>
+                        }</ul> }
+                      </dd></div>
+                    }
+                    <div><dt>الإجمالي</dt><dd>{{ currency(confirmed.price + (request.kind === 'shopping' ? (item.actualPurchases ?? request.budget) : 0)) }}</dd></div>
+                  </dl>
+                  @if (item.receipt) { <a class="text-link" href="driver-demo-receipt.svg" target="_blank" rel="noopener">افتح صورة الفاتورة التجريبية</a> }
+                }
+              </div>
+            }
+          </section>
+
+          <wasla-order-chat [messages]="item.messages" viewer="customer" [driverName]="driver.name"
+            [open]="!item.cancelled && !completed(item)" (sent)="store.send(item.id, $event)" />
+        }
+      </div>
+
+      <aside class="flow-stack detail-aside">
+        <section class="panel flow-stack">
+          <h2>بيانات الطلب</h2>
+          <wasla-request-summary [request]="request" />
+          <button type="button" class="button secondary" [attr.aria-expanded]="showShare()"
+            (click)="showShare.set(!showShare())">{{ showShare() ? 'اقفل المشاركة' : 'شارك تفاصيل الطلب' }}</button>
+          @if (showShare()) {
+            <div class="flow-stack feedback"><p>الرابط يفتح تفاصيل الطلب في معاينة المتصفح بعد الدخول لنفس الحساب.</p>
+              <label class="field">رابط الطلب<input dir="ltr" readonly [value]="shareUrl(item)" (focus)="$any($event.target).select()"></label>
+              <button class="button secondary" type="button" (click)="copy(item)">انسخ الرابط</button>
+            </div>
+          }
+        </section>
+
+        <section class="panel flow-stack">
+          <h2>إجراءات الطلب</h2>
+          @if (canCancel(item)) {
+            @if (showCancel()) {
+              <p class="feedback warning">متأكد إنك عايز تلغي الطلب؟ هتتوقف متابعة الطلب وعروضه.</p>
+              <div class="action-row">
+                <button type="button" class="button danger-button" (click)="cancel(item)">أكّد الإلغاء</button>
+                <button type="button" class="button secondary" (click)="showCancel.set(false)">ارجع</button>
+              </div>
+            } @else {
+              <button type="button" class="button secondary" (click)="showCancel.set(true)">إلغاء الطلب</button>
+            }
+          } @else if (!item.cancelled && !completed(item)) {
+            <p class="feedback warning">{{ request.kind === 'shopping' ? 'الإلغاء المباشر غير متاح بعد شراء المنتجات. اطلب الإلغاء من الدعم.' : 'الخدمة بدأت. تواصل مع الدعم لو محتاج توقف الطلب.' }}</p>
+            <a class="button secondary" routerLink="/support" [queryParams]="{ order: item.id, reason: 'cancel' }">اطلب الإلغاء من الدعم</a>
+          }
+          <a class="text-link" routerLink="/support" [queryParams]="{ order: item.id }">افتح شكوى للطلب</a>
+          @if (!item.cancelled && !completed(item)) {
+            <a class="text-link" routerLink="/support" [queryParams]="{ order: item.id, reason: 'incident' }">بلّغ عن مشكلة أثناء الخدمة</a>
+          }
+          @for (event of item.events ?? []; track $index) {
+            @if (event.actor === 'admin') { <p class="feedback">{{ event.text }}</p> }
+          }
+          @if (completed(item)) {
+            @if (item.rating) { <p class="feedback">تقييمك {{ number.format(item.rating) }} من ٥.</p> }
+            @else {
+              <form class="form-grid" (ngSubmit)="rate(item)">
+                <label class="field">تقييم التجربة
+                  <select name="rating" [(ngModel)]="rating">
+                    @for (value of [5, 4, 3, 2, 1]; track value) { <option [ngValue]="value">{{ number.format(value) }} من ٥</option> }
+                  </select>
+                </label>
+                <button type="submit" class="button secondary">احفظ التقييم</button>
+              </form>
+            }
+            <a class="button primary" [routerLink]="['/request', request.kind]" [queryParams]="{ repeat: item.id }">اطلب تاني</a>
+          }
+        </section>
+
+        @if (!item.cancelled && !completed(item) && item.accepted?.source !== 'driver' && (!item.direct || !item.direct.released && !store.canRelease(item, store.now()))) {
+          <section class="panel flow-stack simulation" aria-labelledby="simulation-title">
+            <h2 id="simulation-title" tabindex="-1">سيناريو المعاينة</h2>
+            <p class="muted">جرّب بنفسك تحديثات السواق والعروض والتسليم.</p>
+            @if (!item.accepted) {
+              @if (item.direct) {
+                <button class="button secondary" type="button" (click)="store.expireDirect(item.id); selected.set('')">حاكي انتهاء انتظار السواق المفضل</button>
+              } @else if (hasValid(item)) {
+                <button class="button secondary" type="button" (click)="store.expireOffers(item.id); selected.set('')">جرّب انتهاء العروض</button>
+              } @else {
+                <button class="button secondary" type="button" (click)="store.generateOffers(item.id); selected.set('')">
+                  {{ item.offers.length ? 'اطلب عروض جديدة' : 'استقبل عروض تجريبية' }}
+                </button>
+              }
+            } @else if (scheduled(item, store.now())) {
+              <p>تحديثات التنفيذ تبدأ بعد ميعاد الحجز. تقدر تحاكي بداية الموعد هنا.</p>
+              <button class="button secondary" type="button" (click)="store.startScheduled(item.id)">حاكي بدء الحجز</button>
+            } @else if (pending(item)) {
+              <p>وافق أو ارفض تعديل المشتريات عشان تكمّل.</p>
+            } @else {
+              @if (request.kind === 'shopping' && item.stage === 1 && (item.adjustments?.length ?? 0) < 2) {
+                @if (request.alternatives === 'ask' && !hasAdjustment(item, 'replacement')) {
+                  <button class="button secondary" type="button" (click)="store.simulateAdjustment(item.id, 'replacement')">جرّب اقتراح بديل</button>
+                }
+                @if (!hasAdjustment(item, 'increase')) {
+                  <button class="button secondary" type="button" (click)="store.simulateAdjustment(item.id, 'increase')">جرّب طلب زيادة تكلفة</button>
+                }
+              }
+              <button class="button primary" type="button" (click)="store.advance(item.id)">حاكي الخطوة الجاية</button>
+            }
+          </section>
+        }
+      </aside>
+    </div>
+    }
+  } @else {
+    <section class="empty-state"><h1 tabindex="-1">{{records()?.error || 'الطلب مش موجود في حسابك'}}</h1><p>راجع رقم الطلب أو ارجع لقائمة طلباتك.</p></section>
+  }
+</div>
+

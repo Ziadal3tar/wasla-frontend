@@ -1,0 +1,159 @@
+<div class="container flow-page driver-page">
+  <wasla-driver-nav />
+  @if(!drivers.demo){ <wasla-live-driver page="detail" [orderId]="id()" /> } @else {
+  @if (order(); as item) {
+    @let info = status(item, store.now());
+    @let data = item.request;
+    @let active = !item.cancelled && !completed(item);
+    <header class="flow-heading detail-heading">
+      <div><p class="flow-kicker">طلب <bdi>#{{ item.id }}</bdi></p><h1 tabindex="-1">{{ services[data.kind].label }}</h1>
+        <p>{{ store.isCurrent(item) && active ? (pending(item) ? 'استنّى قرار العميل قبل أي خطوة جديدة.' : actions[data.kind][item.stage]) : info.next }}</p></div>
+      <span class="order-status" [attr.data-state]="info.tone" role="status">{{ info.label }}</span>
+    </header>
+    @if (feedback(); as result) { <p class="feedback detail-feedback" [class.warning]="result.error" role="status">{{ result.text }}</p> }
+    <div class="flow-layout">
+      <div class="flow-stack">
+        <section class="panel flow-stack" aria-labelledby="run-title">
+          <h2 id="run-title">{{ active && !store.isCurrent(item) ? 'تفاصيل الحجز' : 'تنفيذ الطلب' }}</h2>
+          @if (data.timing === 'scheduled') { <p class="feedback">ميعاد الحجز {{ date(data.scheduledAt) }}.</p> }
+          @if (active && !store.isCurrent(item)) {
+            @if (!upcoming(item, store.now())) {
+              <div><button class="button primary" type="button" (click)="begin(false)">ابدأ تنفيذ الحجز</button></div>
+            } @else {
+              <p>ابدأ التنفيذ عند حلول الموعد. العنوان والتواصل متاحان لأن الحجز اتأكد.</p>
+            }
+          }
+          <ol class="tracking-list">
+            @for (step of tracking(item); track step; let index = $index) {
+              <li [class.reached]="!item.cancelled && index <= item.stage" [attr.aria-current]="!item.cancelled && index === item.stage ? 'step' : null">
+                <span class="tracking-dot" aria-hidden="true"></span><span>{{ step }}</span>
+              </li>
+            }
+          </ol>
+          @if (active && store.isCurrent(item) && !pending(item)) {
+            @if (data.kind === 'shopping' && item.stage === 1) {
+              <form class="form-grid" (ngSubmit)="advance(item, 1)" ngNativeValidate>
+                <label class="field">قيمة فاتورة المنتجات بالجنيه<input name="bill" type="number" min="0" step="0.01" required [(ngModel)]="bill"></label>
+                <p class="muted">الحد المتاح للشراء {{ piasters(limit(item)) }}. أجرة التوصيل منفصلة.</p>
+                <label class="check-field"><input name="receipt" type="checkbox" [(ngModel)]="evidence"> أرفق صورة الفاتورة التجريبية</label>
+                <div class="action-row"><button class="button primary" type="submit">سجّل الشراء والفاتورة</button>
+                  <a class="text-link" href="driver-demo-receipt.svg" target="_blank" rel="noopener">عاين صورة الفاتورة</a></div>
+              </form>
+            } @else {
+              @for (stage of [item.stage]; track stage) {
+                <div><button class="button primary" type="button" (click)="advance(item, stage)">{{ actions[data.kind][stage] }}</button></div>
+              }
+            }
+          }
+          @if (pending(item) && active) { <p class="feedback warning">التنفيذ متوقف لحين قرار العميل على التعديل.</p> }
+          @if (completed(item)) {
+            <p class="feedback">العمولة المسجلة للطلب {{ piasters(item.commissionPiasters ?? 0) }}.</p>
+            <div class="action-row"><a class="button secondary" routerLink="/drive/finance">اعرض الحركة في المالية</a>
+              @if (away()) { <button class="button primary" type="button" (click)="destination(item)">استقبل طلبات {{ data.destination.village }} مؤقتًا</button> }
+              <a class="text-link" routerLink="/drive">ارجع للوحة السائق</a>
+            </div>
+          }
+        </section>
+        @if (active && !store.isCurrent(item) && upcoming(item, store.now())) {
+          <section class="panel flow-stack simulation"><h2>سيناريو المعاينة</h2><p>جرّب بدء الحجز الآن لو مفيش تعارض مع التزام تاني.</p>
+            <div><button class="button secondary" type="button" (click)="begin(true)">حاكي حلول موعد الحجز</button></div>
+          </section>
+        }
+        @if (data.kind === 'shopping') {
+          <section class="panel flow-stack">
+            <h2>المشتريات والتمويل</h2>
+            <p>{{ data.funding === 'customer' ? 'العميل موّل الشراء مقدمًا في السيناريو.' : 'السواق بيدفع تكلفة المشتريات مؤقتًا، والعميل يسددها عند التسليم حسب الفاتورة.' }}</p>
+            <p>ميزانية الشراء {{ money(data.budget) }} · أجرة التوصيل {{ money(item.accepted!.price) }}.</p>
+            @for (change of item.adjustments ?? []; track change.id ?? change.type) {
+              <div class="feedback"><p>{{ change.text }}</p>
+                <strong>{{ change.decision === 'pending' ? 'بانتظار العميل' : change.decision === 'accepted' ? 'وافق العميل' : 'رفض العميل' }}</strong>
+              </div>
+            }
+            @if (active && store.isCurrent(item) && item.stage === 1 && !pending(item)) {
+              <div class="driver-grid">
+                @if (data.alternatives === 'ask') {
+                  <form class="form-grid" (ngSubmit)="propose('replacement')" ngNativeValidate>
+                    <label class="field">المنتج المطلوب تغييره<select name="productIndex" [(ngModel)]="productIndex">
+                      @for (product of data.products; track $index) { <option [ngValue]="$index">{{ product.name }}</option> }
+                    </select></label>
+                    <label class="field">اسم البديل<input name="replacement" [(ngModel)]="replacement" required maxlength="80"></label>
+                    <div><button class="button secondary" type="submit">اطلب موافقة على البديل</button></div>
+                  </form>
+                }
+                <form class="form-grid" (ngSubmit)="propose('increase')" ngNativeValidate>
+                  <label class="field">الزيادة المطلوبة بالجنيه<input name="extra" type="number" min="0.01" step="0.01" [(ngModel)]="extra" required></label>
+                  <div><button class="button secondary" type="submit">اطلب موافقة على زيادة الميزانية</button></div>
+                </form>
+              </div>
+            }
+            @if (item.receipt) {
+              <section class="feedback flow-stack"><h3>فاتورة المشتريات</h3>
+                <p>المنتجات {{ money(item.actualPurchases ?? 0) }} · التوصيل {{ money(item.accepted!.price) }}</p>
+                <a class="text-link" href="driver-demo-receipt.svg" target="_blank" rel="noopener">افتح صورة الفاتورة</a>
+              </section>
+            }
+          </section>
+        }
+        <wasla-order-chat [messages]="item.messages" viewer="driver" [open]="active" (sent)="chat($event)" />
+      </div>
+      <aside class="panel flow-stack detail-aside">
+        <h2>بيانات العميل بعد التأكيد</h2>
+        <p>تواصل العميل <bdi dir="ltr">{{ item.customer }}</bdi></p>
+        <wasla-request-summary [request]="data" />
+        <a class="button secondary" routerLink="/drive/support" [queryParams]="{ order: item.id, reason: 'incident' }">بلّغ عن مشكلة في الطلب</a>
+      </aside>
+    </div>
+  } @else if (publicOrder(); as item) {
+    <header class="flow-heading detail-heading">
+      <div><p class="flow-kicker">طلب <bdi>#{{ item.id }}</bdi></p><h1 tabindex="-1">{{ services[item.kind].label }}</h1>
+        <p>راجع التفاصيل العامة وقدّم عرضك لو الطلب مناسب.</p></div>
+      <span class="order-status" [attr.data-state]="item.direct ? 'offer' : 'neutral'">{{ item.direct ? 'طلب مباشر' : 'بيانات التسعير' }}</span>
+    </header>
+    @if (feedback(); as result) { <p class="feedback detail-feedback" [class.warning]="result.error" role="status">{{ result.text }}</p> }
+    <div class="flow-layout">
+      <section class="panel flow-stack">
+        <h2>تفاصيل قبل الاختيار</h2>
+        <dl class="summary-grid">
+          <div><dt>قرية البداية</dt><dd>{{ item.pickup }}</dd></div><div><dt>قرية الوصول</dt><dd>{{ item.destination }}</dd></div>
+          <div><dt>الميعاد</dt><dd>{{ item.timing === 'scheduled' ? date(item.scheduledAt) : 'طلب فوري' }}</dd></div>
+          <div><dt>طريقة الدفع</dt><dd>{{ payment[item.payment] }}</dd></div>
+          <div><dt>السعر المقترح</dt><dd>{{ money(item.price) }}</dd></div>
+          <div><dt>المطلوب</dt><dd>{{ item.work }}</dd></div>
+        </dl>
+        <p class="feedback">بيانات التواصل والعنوان الدقيق تظهر للسائق اللي يختاره العميل فقط.</p>
+        @if (item.direct && item.directUntil) {
+          <p>طلب مباشر لحد {{ date(item.directUntil) }}.</p>
+          <div><button class="button secondary" type="button" (click)="decline()">اعتذر عن الطلب المباشر</button></div>
+        }
+      </section>
+      <section class="panel flow-stack">
+        <h2>عرضك على الطلب</h2>
+        @if (item.ownOffer; as offerData) {
+          <p class="feedback">{{ money(offerData.price) }} · وصول خلال {{ number.format(offerData.eta) }} دقيقة.</p>
+          <p>{{ item.outcome === 'waiting' ? 'بانتظار العميل. صالح لحد ' + date(offerData.expires) :
+            item.outcome === 'expired' ? 'انتهت الصلاحية.' : 'العرض اتقفل.' }}</p>
+        }
+        @if (blocked()) { <p class="feedback warning">{{ blocked() }}</p> }
+        @if (!blocked() && item.outcome !== 'waiting') {
+          <form class="form-grid" (ngSubmit)="offer(item.price)" ngNativeValidate>
+            <label class="field">سعر العرض<select name="offerMode" [(ngModel)]="offerMode">
+              <option value="proposed">أوافق على السعر المقترح</option><option value="alternative">أقدّم سعر بديل</option>
+            </select></label>
+            @if (offerMode === 'alternative') { <label class="field">السعر البديل بالجنيه<input name="offerPrice" type="number" min="1" max="100000" step="0.01" [(ngModel)]="price" required></label> }
+            <label class="field">وقت الوصول بالدقايق<input name="eta" type="number" min="1" max="180" step="1" [(ngModel)]="eta" required></label>
+            <p class="muted">العرض صالح لحد {{ number.format(offerMinutes()) }} دقيقة، أو لحد نهاية مهلة الطلب المباشر لو أقرب.</p>
+            <div><button class="button primary" type="submit">أرسل العرض للعميل</button></div>
+          </form>
+        }
+        <a class="text-link" routerLink="/drive/offers">راجع عروضي</a>
+      </section>
+    </div>
+  } @else {
+    @if (feedback(); as result) { <p class="feedback detail-feedback" [class.warning]="result.error" role="status">{{ result.text }}</p> }
+    <section class="empty-state"><h1 tabindex="-1">الطلب غير متاح لهذا الحساب</h1><p>لو العميل اختار عرضًا آخر، بيانات الطلب الخاصة تفضل مخفية.</p>
+      <a class="button secondary" routerLink="/drive/available">ارجع للطلبات المتاحة</a>
+      <a class="text-link" routerLink="/drive/bookings">راجع الحجوزات المؤكدة</a>
+    </section>
+  }
+  }
+</div>

@@ -1,0 +1,71 @@
+<div class="container flow-page">
+  <a class="back-link text-link" routerLink="/account">وضع العميل</a>
+  <header class="flow-heading"><p class="flow-kicker">وصلة للسائقين</p><h1 tabindex="-1">اشتغل سائق مع وصلة</h1>
+    <p>سجّل القرية والمركبة والخدمات اللي تقدر تقدمها، وتابع قرار المراجعة هنا.</p></header>
+  @if (feedback()) { <p class="feedback detail-feedback" role="status">{{ feedback() }}</p> }
+  @let profile = drivers.current();
+  <div class="flow-layout">
+    <div class="flow-stack">
+      @if (profile) {
+        <section class="panel flow-stack">
+          <div class="compact-row"><h2>حالة طلب الانضمام</h2><span class="order-status" role="status"
+            [attr.data-state]="profile.status === 'approved' ? 'completed' : profile.status === 'suspended' ? 'neutral' : 'waiting'">{{ states[profile.status].label }}</span></div>
+          <p>{{ states[profile.status].next }}</p>
+          @if (profile.changeRequest; as change) {
+            <p class="feedback">تعديل البيانات: {{ change.status === 'pending' ? 'قيد المراجعة' : change.status === 'approved' ? 'اتعتمد' : change.status === 'needs-info' ? 'مطلوب استكمال' : 'مرفوض' }}. {{ change.reason }}</p>
+          }
+          @if (profile.reviewNote) { <p class="feedback warning">{{ profile.reviewNote }}</p> }
+          @if (profile.status === 'approved') {
+            <div class="action-row"><a class="button primary" routerLink="/drive">ادخل وضع السائق</a>
+              @if (!editing() && profile.changeRequest?.status !== 'pending') { <button class="button secondary" type="button" (click)="edit()">عدّل بيانات السائق</button> }
+            </div>
+          }
+          @if (profile.status === 'suspended') {
+            <div class="action-row"><a class="button primary" routerLink="/account">كمّل كعميل</a>
+              <a class="button secondary" routerLink="/drive/violations">راجع المخالفات والاعتراضات</a>
+              @if(!auth.demo){<a class="text-link" routerLink="/drive/finance">كشف الحساب والتسويات</a>}
+              <a class="text-link" routerLink="/drive/support">تواصل مع الدعم</a></div>
+          }
+        </section>
+      }
+      @if (allowed(profile?.status)) {
+        <form class="panel flow-stack" (ngSubmit)="save()" ngNativeValidate>
+          <h2>{{ editing() ? 'تعديل بيانات السائق' : 'بيانات الانضمام' }}</h2>
+          <div class="form-grid form-columns">
+            <label class="field">اسم السائق<input name="name" [(ngModel)]="form.name" required maxlength="70"></label>
+            <label class="field">القرية الأساسية<input name="village" [(ngModel)]="form.village" required maxlength="75" [attr.list]="auth.demo?null:'join-villages'">
+              @if(!auth.demo){<datalist id="join-villages">
+                @for(item of platform.villages();track item.id){@if(platform.villageEnabled(item.name)){<option [value]="item.name"></option>}}
+              </datalist>}</label>
+            <label class="field full">نوع المركبة ورقم اللوحة<input name="vehicle" [(ngModel)]="form.vehicle" required maxlength="120"></label>
+          </div>
+          <fieldset class="driver-choices"><legend>الخدمات اللي بتقدمها</legend>
+            @for (kind of types; track kind) { <label class="check-field"><input type="checkbox" [checked]="form.services.includes(kind)" (change)="chooseService(kind)">{{ services[kind].label }}</label> }
+          </fieldset>
+          <fieldset class="driver-choices"><legend>طرق الدفع اللي بتقبلها</legend>
+            @for (kind of paymentTypes; track kind) { <label class="check-field"><input type="checkbox" [checked]="form.payments.includes(kind)" (change)="choosePayment(kind)">{{ payments[kind] }}</label> }
+          </fieldset>
+          @if(!auth.demo && form.payments.includes('wallet')){
+            <label class="field">رقم المحفظة للتحويل (اختياري)<input name="walletPhone" type="tel" [(ngModel)]="form.walletPhone" maxlength="20"></label>
+            <p class="muted">بيظهر للعميل بعد تأكيد اختيارك في طلب بالدفع بالمحفظة. وصلة لا تنفّذ التحويل.</p>
+          }
+          @if(auth.demo){<div class="feedback flow-stack">
+            <p>المعاينة مش محتاجة صورة بطاقة حقيقية. استخدم الملف التجريبي الجاهز.</p>
+            <div class="action-row">
+              <button type="button" class="button secondary" [attr.aria-pressed]="form.document" (click)="form.document = !form.document">
+                {{ form.document ? 'أزل المستند التجريبي' : 'أرفق المستند التجريبي' }}
+              </button>
+            </div>
+          </div>
+          } @else { <p class="muted">الرخصة اختيارية. تقدر ترفعها بعد التقديم من <a href="/verification">مستندات حسابك</a>.</p> }
+          <div class="action-row">
+            <button class="button primary" type="submit" [disabled]="busy() || (auth.demo && !form.document)">{{ editing() ? 'احفظ بيانات السائق' : 'أرسل طلب الانضمام' }}</button>
+            @if (editing()) { <button class="button secondary" type="button" (click)="editing.set(false)">إلغاء التعديل</button> }
+          </div>
+        </form>
+      }
+    </div>
+
+  </div>
+</div>
+

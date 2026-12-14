@@ -1,0 +1,354 @@
+@let item = order();
+@let s = item.execution!;
+@let data = item.request;
+@let driver = roleName() === 'driver';
+@let customer = roleName() === 'customer';
+@let admin = roleName() === 'admin';
+@let waiting = s.phase === 'assigned' || s.phase === 'arrived';
+@let carrying = s.phase === 'collected' || s.phase === 'purchased';
+<section class="panel flow-stack detail-feedback" aria-label="متابعة التنفيذ">
+  <div class="compact-row">
+    <h2>{{ phases[s.phase] }}</h2>
+    <button type="button" class="button secondary" (click)="refresh()" [disabled]="busy() || !!retry()">
+      تحديث التنفيذ
+    </button>
+  </div>
+  @if(s.safetyHold){<p class="feedback warning">تقدّم التنفيذ معلّق لمراجعة السلامة. تظل العهدة ومسؤوليات التسليم قائمة.</p>}
+  @if (s.arrivedAt) {
+    <p>إقرار وصول السائق {{ date(s.arrivedAt) }} بتوقيت مصر. لم يُتحقق منه عبر GPS.</p>
+  }
+  @if (s.arrivalDisputed) {
+    <p class="feedback warning">
+      اعتراض الوصول مسجّل بلا خصم. الإتمام متوقف حتى مراجعة الإدارة. العهدة إن وُجدت تظل قائمة.
+    </p>
+  }
+  @if (waiting) {
+    <p>
+      سماح التأخير {{ item.latenessMinutes }} دقيقة بعد {{ date(item.confirmation!.arrivalAt) }} بتوقيت مصر.
+    </p>
+    @if (!s.due) {
+      <p class="feedback">يبدأ التنفيذ عند حلول موعد الحجز. حدّث الحالة وقتها.</p>
+    }
+    @if (s.lateCancellationAllowed) {
+      <p class="feedback">تجاوز الموعد فترة السماح. يحق للعميل الإلغاء بلا عقوبة.</p>
+    }
+  }
+  @if (s.custody === 'driver') {
+    <p class="feedback">
+      العهدة مع السائق.
+      {{
+        s.phase === 'review'
+          ? 'التزامه قائم حتى توثيق انتقال العهدة أو استئناف التسليم وإتمامه.'
+          : 'طلب الإلغاء يفتح مراجعة ولا ينهي المسؤولية.'
+      }}
+    </p>
+  }
+  @if (s.custody === 'transferred') {
+    <p>وثّقت الإدارة انتقال العهدة إلى {{ s.holder }} وانتهى التزام السائق.</p>
+  }
+  @if (s.phase === 'completed') {
+    <p>إقرار السائق بالإتمام لا يثبت استلام العميل أو وصول أي تحويل مالي.</p>
+  }
+  @if (s.lateCancellation) {
+    <p>إلغاء بسبب التأخير دون عقوبة.</p>
+  }
+  @if (s.releasedAt) {
+    <p>انتهى التزام السائق {{ date(s.releasedAt) }} بتوقيت مصر.</p>
+  }
+  @if (!customer && s.accruedPiasters !== null) {
+    <p>استحقاق العمولة {{ money(s.accruedPiasters) }} · لم يُسجّل تحصيل هنا.</p>
+  }
+  @if (s.followUp) {
+    <p class="feedback">
+      {{
+        s.followUp === 'resolved'
+          ? 'سجّلت الإدارة نتيجة المتابعة.'
+          : s.followUp === 'completion'
+            ? 'اعتراض الإتمام قيد المراجعة دون خصم تلقائي.'
+            : 'متابعة العهدة مفتوحة لدى الإدارة.'
+      }}
+    </p>
+  }
+  @if (data.kind === 'shopping') {
+    <h3>اتفاق المشتريات</h3>
+    <p>
+      {{ data.funding === 'driver' ? 'السائق يدفع مؤقتًا' : 'العميل يموّل مقدمًا' }} · الميزانية الأصلية
+      {{ money(item.request.budget * 100) }} · التوصيل {{ money(item.confirmation!.pricePiasters) }}
+    </p>
+    <p>الأصل · {{ describe(data.products) }}</p>
+    @if (s.proposal; as p) {
+      <p class="feedback">
+        اقتراح رقم {{ p.version }} · {{ decisions[p.decision] }} · {{ describe(p.lines) }} · حد المنتجات
+        {{ money(p.limitPiasters) }}
+      </p>
+      @if (!s.releasedAt && p.decision !== 'approved') {
+        <p>لا يُنفّذ التعديل بدون موافقة. بعد الرفض أو السحب ترجع القائمة والميزانية الأصليتان.</p>
+      }
+    }
+    @if (s.receipt; as r) {
+      <p>سجّل السائق شراء {{ describe(r.lines) }} بتكلفة {{ money(r.costPiasters) }}.</p>
+    }
+    @if(!admin) { <p class="muted">صور المنتجات والفاتورة في محادثة الطلب. أي تعديل يحتاج موافقة من شاشة التنفيذ.</p> }
+  }
+  @if (feedback()) {
+    <p role="alert" class="feedback warning">{{ feedback() }}</p>
+  }
+  @if (retry(); as payload) {
+    <button type="button" class="button primary" (click)="send(payload)" [disabled]="busy()">
+      إعادة نفس المحاولة
+    </button>
+  } @else {
+    <fieldset class="flow-stack offer-fieldset" [disabled]="busy()">
+      <legend class="sr-only">الإجراء التالي</legend>
+      @if (!s.safetyHold && driver && s.due && s.phase === 'assigned') {
+        <div><button type="button" class="button primary" (click)="act('arrive')">أقرّ بوصولي</button></div>
+      }
+      @if (!s.safetyHold && s.phase === 'arrived' && !s.arrivalDisputed) {
+        @if (driver && data.kind === 'ride') {
+          <div><button type="button" class="button primary" (click)="act('start')">ابدأ المشوار</button></div>
+        }
+        @if (driver && data.kind === 'parcel') {
+          <div>
+            <button type="button" class="button primary" (click)="act('pickup')">
+              استلمت الطرد من المرسل
+            </button>
+          </div>
+        }
+        @if (data.kind === 'shopping') {
+          @if (customer && s.proposal?.decision === 'pending') {
+            <div class="action-row">
+              <button
+                type="button"
+                class="button primary"
+                (click)="act('approve', { proposalVersion: s.proposal!.version })"
+              >
+                أوافق على البنود والمبلغ
+              </button>
+              <button
+                type="button"
+                class="button secondary"
+                (click)="act('reject', { proposalVersion: s.proposal!.version })"
+              >
+                أرفض التعديل
+              </button>
+            </div>
+          }
+          @if (driver) {
+            <details class="flow-stack">
+              <summary>اقتراح تعديل المشتريات</summary>
+              <form class="form-grid" ngNativeValidate (ngSubmit)="propose()">
+                @for (line of lines; track $index) {
+                  <label class="field"
+                    >بديل {{ data.products[$index].name
+                    }}<input
+                      required
+                      [readOnly]="data.alternatives === 'skip'"
+                      [name]="'line' + $index"
+                      [attr.name]="'line' + $index"
+                      [(ngModel)]="line.name"
+                      maxlength="80"
+                  /></label>
+                  <label class="field"
+                    >الكمية (صفر للتخطي)<input
+                      required
+                      type="number"
+                      min="0"
+                      [max]="data.products[$index].quantity"
+                      [name]="'qty' + $index"
+                      [attr.name]="'qty' + $index"
+                      [(ngModel)]="line.quantity"
+                  /></label>
+                }
+                <label class="field"
+                  >حد المنتجات الجديد بالجنيه<input
+                    required
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    name="limit"
+                    [(ngModel)]="limit"
+                /></label>
+                <p>كل اقتراح جديد يحتاج موافقة جديدة.</p>
+                <button class="button secondary" type="submit">إرسال الاقتراح</button>
+              </form>
+            </details>
+            @if (s.proposal?.decision === 'pending') {
+              <div>
+                <button type="button" class="button secondary" (click)="act('withdraw')">
+                  سحب الاقتراح والرجوع للأصل
+                </button>
+              </div>
+            } @else {
+              <form class="form-grid" ngNativeValidate (ngSubmit)="buy()">
+                <label class="field"
+                  >تكلفة المنتجات الفعلية بالجنيه<input
+                    name="actualCost"
+                    type="number"
+                    required
+                    min="0.01"
+                    step="0.01"
+                    [(ngModel)]="cost"
+                /></label>
+                <button class="button primary" type="submit">
+                  سجّل شراء {{ s.proposal?.decision === 'approved' ? 'القائمة المعتمدة' : 'القائمة الأصلية' }}
+                </button>
+              </form>
+            }
+          }
+        }
+      }
+      @if (!s.safetyHold && driver && !s.arrivalDisputed && (s.phase === 'started' || carrying)) {
+        <div>
+          <button type="button" class="button primary" (click)="act('complete')">
+            {{ data.kind === 'ride' ? 'أعلن إتمام المشوار' : 'أعلن إتمام التسليم' }}
+          </button>
+        </div>
+      }
+      @if (
+        waiting ||
+        carrying ||
+        (s.phase === 'started' && !driver) ||
+        (customer && s.phase === 'review') ||
+        (admin && s.phase === 'review') ||
+        (customer && s.phase === 'completed' && !s.followUp) ||
+        (admin && s.followUp && s.followUp !== 'resolved') ||
+        (admin && s.arrivalDisputed)
+      ) {
+        <label class="field"
+          >{{ admin ? 'السبب أو نتيجة المراجعة' : 'اكتب السبب قبل اختيار الإجراء'
+          }}<input name="actionReason" maxlength="400" [(ngModel)]="reason"
+        /></label>
+        <div class="action-row">
+          @if (waiting || carrying || (admin && s.phase === 'started')) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('cancel', { reason })"
+            >
+              {{ carrying ? 'طلب مراجعة الإلغاء مع العهدة' : 'إلغاء الطلب' }}
+            </button>
+          }
+          @if (customer && waiting && s.lateCancellationAllowed) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('cancelLate', { reason })"
+            >
+              إلغاء للتأخير دون عقوبة
+            </button>
+          }
+          @if (customer && s.arrivedAt && !s.releasedAt && !s.arrivalDisputed && !s.arrivalReviewed) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('disputeArrival', { reason })"
+            >
+              أعترض على الوصول
+            </button>
+          }
+          @if (driver && carrying) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('failed', { reason })"
+            >
+              تعذّر التسليم
+            </button>
+          }
+          @if (customer && s.phase === 'completed' && !s.followUp) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('disputeCompletion', { reason })"
+            >
+              أعترض على الإتمام
+            </button>
+          }
+          @if (admin && (s.arrivalDisputed || (s.followUp && s.followUp !== 'resolved'))) {
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('resolve', { reason })"
+            >
+              {{ s.arrivalDisputed ? 'اعتماد إقرار الوصول بعد المراجعة' : 'إغلاق المتابعة بالنتيجة المسجلة' }}
+            </button>
+          }
+        </div>
+        @if (admin && s.phase === 'review') {
+          <div>
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim()"
+              (click)="act('resume', { reason })"
+            >
+              استئناف التسليم مع السائق
+            </button>
+          </div>
+          <label class="field"
+            >مَن تسلّم العهدة فعليًا؟<input name="holder" maxlength="400" [(ngModel)]="holder"
+          /></label>
+          <label class="field"
+            >مرجع محضر نقل العهدة<input name="reference" maxlength="400" [(ngModel)]="reference"
+          /></label>
+          <div>
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!reason.trim() || !holder.trim() || !reference.trim()"
+              (click)="act('handover', { holder, reference, reason })"
+            >
+              توثيق انتقال العهدة وتحرير السائق
+            </button>
+          </div>
+        }
+      }
+    </fieldset>
+  }
+  <h3>سجل التنفيذ بتوقيت مصر</h3>
+  <ol class="flow-stack">
+    <li>اختار العميل السائق · {{ date(item.confirmation!.confirmedAt) }}</li>
+    @for (e of s.history; track e.version) {
+      @let c = e.command;
+      <li>
+        إجراء {{ e.version }} · {{ actors[e.actor] }} · {{ labels[c.action] }} · {{ date(e.at) }}
+        @if (c.reason) {
+          · {{ c.reason }}
+        }
+        @if (c.holder) {
+          · {{ c.holder }} · {{ c.reference }}
+        }
+        @if (c.lines) {
+          · نسخة {{ e.version }} · {{ describe(c.lines) }} · {{ money(c.limitPiasters!) }}
+        }
+        @if (c.proposalVersion) {
+          · نسخة {{ c.proposalVersion }}
+        }
+        @if (c.costPiasters) {
+          · {{ money(c.costPiasters) }}
+        }
+      </li>
+    }
+  </ol>
+</section>
+
+<section class="panel flow-stack">
+  @if(admin&&auth.remote()?.permissions?.review){<a class="text-link" routerLink="/admin/appeals" [queryParams]="{order:item.id}">مراجعة المخالفات وقرارات السلامة</a>}
+  <a class="text-link" [routerLink]="admin?'/admin/tickets':driver?'/drive/support':'/support'" [queryParams]="{order:item.id}">شكاوى الطلب</a>
+  @if (!admin&&!s.releasedAt) {
+    <a class="button secondary" [routerLink]="driver?'/drive/support':'/support'" [queryParams]="{order:item.id,reason:'incident'}">بلّغ عن مشكلة أثناء الخدمة</a>
+    <small>البلاغ له أولوية في المراجعة اليدوية. لا نضمن استجابة فورية.</small>
+  }
+</section>
+@if(!admin){
+  <wasla-order-thread [orderId]="item.id" [driver]="driver" [shopping]="data.kind==='shopping'" [closed]="!!s.releasedAt" />
+}
+@if (!admin && s.phase === 'completed') {
+ <wasla-feedback [orderId]="item.id" [customer]="customer" />
+}

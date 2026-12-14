@@ -1,0 +1,118 @@
+<wasla-admin-frame>
+  <header class="admin-heading"><p class="flow-kicker">إدارة المنصة</p><h1 tabindex="-1">{{ title[0] }}</h1><p>{{ title[1] }}</p></header>
+  @if (feedback(); as result) { <p class="feedback detail-feedback" [class.warning]="result.error" role="status">{{ result.text }}</p> }
+  @if(platform.loadError()){<p class="feedback warning" role="alert">{{platform.loadError()}}</p>}
+  @if(busy()){<p class="feedback" role="status">جاري الحفظ…</p>}
+  @switch (mode) {
+    @case ('areas') {
+      <div class="panel form-grid admin-reason">
+        <label class="field">سبب تعديل المناطق أو المسارات<input name="reason" [(ngModel)]="reason" maxlength="300" required></label>
+        <p class="muted">القرى الجديدة المقيّدة تستخدم المسارات المفعّلة فقط. السجلات القديمة تفضل قابلة للفتح.</p>
+      </div>
+      <div class="admin-record-grid">
+        <div class="flow-stack">
+          <section class="panel flow-stack"><h2>المناطق</h2>
+            @for (area of platform.regions(); track area) {
+              @let paused = platform.pausedRegions().includes(area);
+              <div class="compact-record"><div><h3>{{ area }}</h3><p>{{ paused ? 'موقوفة' : 'مفعّلة' }}</p></div>
+                <button class="button secondary" type="button" (click)="setRegion(area,paused)">{{ paused ? 'فعّل المنطقة' : 'أوقف المنطقة' }}</button></div>
+            } @empty { <p>أضف قرية عشان تظهر منطقتها.</p> }
+          </section>
+          <section class="panel flow-stack"><h2>القرى</h2>
+            @for (item of platform.villages(); track item.id) {
+              <div class="compact-record"><div><h3>{{ item.name }}</h3><p>{{ item.area }} · {{ platform.villageEnabled(item.name) ? 'متاحة' : 'موقوفة' }}</p></div>
+                <button class="button secondary" type="button" (click)="editVillage(item)">عدّل القرية</button></div>
+            } @empty { <p>مفيش قرى مسجّلة.</p> }
+          </section>
+          <section class="panel flow-stack"><h2>المسارات</h2>
+            @for (route of platform.routes(); track route.from + route.to) {
+              <div class="compact-record"><div><h3>من {{ name(route.from) }} إلى {{ name(route.to) }}</h3><p>{{ route.enabled ? 'مفعّل' : 'موقوف' }}</p></div>
+                <button class="button secondary" type="button" (click)="saveRoute(route.from,route.to,!route.enabled)">{{ route.enabled ? 'أوقف المسار' : 'فعّل المسار' }}</button></div>
+            } @empty { <p>مفيش مسارات محددة.</p> }
+          </section>
+        </div>
+        <div class="flow-stack">
+          <section class="panel flow-stack"><h2>{{ village.id ? 'تعديل القرية' : 'إضافة قرية' }}</h2>
+            <form class="form-grid" (ngSubmit)="saveVillage()" ngNativeValidate>
+              <label class="field">اسم القرية<input id="village-name" name="name" [(ngModel)]="village.name" [readOnly]="platform.demo && !!village.id" required maxlength="75"></label>
+              <label class="field">المنطقة<input name="area" [(ngModel)]="village.area" required maxlength="75"></label>
+              <label class="check-field"><input name="villageOn" type="checkbox" [(ngModel)]="village.enabled"> قرية مفعّلة</label>
+              <label class="check-field"><input name="restricted" type="checkbox" [(ngModel)]="village.restricted"> تقتصر على المسارات المحددة</label>
+              <div class="action-row"><button class="button primary" type="submit">احفظ القرية</button>
+                @if (village.id) { <button class="button secondary" type="button" (click)="resetVillage()">إلغاء التعديل</button> }</div>
+            </form>
+          </section>
+          <section class="panel flow-stack"><h2>إضافة أو تعديل مسار</h2><p>كل مسار في اتجاه واحد من القرية الأولى إلى الثانية. فعّل العكس بمسار مستقل. @if(!platform.demo){اختار نفس القرية مرتين لضبط الرحلات داخلها.}</p>
+            <form class="form-grid" (ngSubmit)="saveRoute()" ngNativeValidate>
+              <label class="field">من قرية<select name="from" [(ngModel)]="from" required><option value="">اختار</option>
+                @for (item of platform.villages(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></label>
+              <label class="field">إلى قرية<select name="to" [(ngModel)]="to" required><option value="">اختار</option>
+                @for (item of platform.villages(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></label>
+              <label class="check-field"><input name="routeOn" type="checkbox" [(ngModel)]="enabled"> المسار مفعّل</label>
+              <div><button class="button primary" type="submit">احفظ المسار</button></div>
+            </form>
+          </section>
+        </div>
+      </div>
+    }
+    @case ('settings') {
+      <form class="flow-stack" (ngSubmit)="savePolicy()" ngNativeValidate>
+        <p class="feedback">العمولة والمدة والهامش وسماح التأخير تتثبت للطلب عند الإنشاء. مهلة العرض والطلب المباشر والقرية المؤقتة تبدأ بالقيمة الحالية عند إنشائها. يطبق حد الدين والأهلية والخدمات على الالتزامات الجديدة فورًا. الفترة المجانية تبدأ عند تغيير عدد أيامها.</p>
+        <div class="admin-record-grid">
+          <section class="panel flow-stack"><h2>العمولة والخدمات</h2>
+            @for (kind of kinds; track kind) {
+              <fieldset class="form-grid admin-fieldset"><legend>{{ services[kind].label }}</legend>
+                <label class="check-field"><input type="checkbox" [name]="'active-' + kind" [(ngModel)]="rules.enabled[kind]"> خدمة متاحة</label>
+                <label class="field">العمولة (قرش)<input type="number" [name]="'commission-' + kind" [attr.name]="'commission-' + kind" [(ngModel)]="rules.commissionPiasters[kind]" min="0" step="1" required></label>
+                <label class="field">مدة الخدمة (دقيقة)<input type="number" [name]="'minutes-' + kind" [(ngModel)]="rules.serviceMinutes[kind]" min="1" step="1" required></label>
+              </fieldset>
+            }
+          </section>
+          <section class="panel flow-stack"><h2>الحدود والمواعيد</h2>
+            @for (field of fields; track field[0]) {
+              <label class="field">{{ field[1] }}<input type="number" [name]="field[0]" [attr.name]="field[0]" [(ngModel)]="rules[field[0]]" min="0" step="1" required></label>
+            }
+          </section>
+        </div>
+        <section class="panel flow-stack">
+          @if (platform.policy().updatedAt) { <p>آخر تعديل {{ date(platform.policy().updatedAt) }}</p> }
+          <label class="field">سبب تحديث الإعدادات<input name="reason" [(ngModel)]="reason" required maxlength="300"></label>
+          <div><button class="button primary" type="submit">احفظ إعدادات التشغيل</button></div>
+        </section>
+      </form>
+      @if(!platform.demo){<wasla-trust-settings/>}
+    }
+    @case ('content') {
+      @if(!platform.demo){<button type="button" class="text-link" [disabled]="busy()" (click)="loadContent()">تحميل النسخة المنشورة واستبعاد التعديلات</button>}
+      @if(platform.demo||version()!==null){
+      <div class="admin-record-grid">
+        <form class="panel flow-stack" (input)="preview.set(null)" (ngSubmit)="previewContent()" ngNativeValidate>
+          <h2>تحرير محتوى المساعدة</h2>
+          <label class="field">بيانات التواصل<input name="contact" [(ngModel)]="content.contact" required maxlength="160"></label>
+          <label class="field">ساعات الدعم<input name="hours" [(ngModel)]="content.supportHours" required maxlength="160"></label>
+          <label class="field">الأسئلة الشائعة<textarea name="faq" [(ngModel)]="content.faq" rows="5" required maxlength="2000"></textarea></label>
+          <label class="field">السياسات<textarea name="policies" [(ngModel)]="content.policies" rows="4" required maxlength="1800"></textarea></label>
+          @if(platform.demo){<label class="field">شارة اعتماد السائق<input name="driverBadge" [(ngModel)]="content.driverBadge" required maxlength="60"></label>
+          <label class="field">شارة المستند المراجع<input name="documentsBadge" [(ngModel)]="content.documentsBadge" required maxlength="60"></label>
+          <label class="field">شارة التقييم<input name="ratingBadge" [(ngModel)]="content.ratingBadge" required maxlength="60"></label>
+          <label class="field">أقل متوسط تقييم للشارة من ٥<input name="minRating" type="number" [(ngModel)]="content.minRating" min="1" max="5" step="0.1" required></label>}
+          <div><button class="button primary" type="submit">اعرض المعاينة قبل الحفظ</button></div>
+        </form>
+        <section class="panel flow-stack"><h2>معاينة المحتوى</h2>
+          @if (preview(); as item) {
+            <div class="feedback flow-stack"><strong>{{ item.contact }}</strong><p>{{ item.supportHours }}</p>
+              <p class="admin-copy">{{ item.faq }}</p><p class="admin-copy">{{ item.policies }}</p>
+              @if(platform.demo){<div class="action-row"><span class="order-status">{{ item.driverBadge }}</span><span class="order-status">{{ item.documentsBadge }}</span>
+                <span class="order-status">{{ item.ratingBadge }} · {{ item.minRating }}/5</span></div>}
+            </div>
+            <label class="field">سبب نشر المحتوى<input name="reason" [(ngModel)]="reason" required maxlength="300"></label>
+            <div class="action-row"><button class="button primary" type="button" [disabled]="busy()" (click)="saveContent()">احفظ وانشر المحتوى</button>
+              <button class="button secondary" type="button" (click)="preview.set(null)">ارجع للتحرير</button></div>
+          } @else { <p>بعد إدخال النصوص، اعرض نسخة المعاينة قبل الحفظ.</p> }
+        </section>
+      </div>
+      }
+    }
+  }
+</wasla-admin-frame>
+

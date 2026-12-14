@@ -1,0 +1,192 @@
+@if (page() === 'detail') {
+  <header class="flow-heading">
+    <h1 tabindex="-1">
+      طلب <bdi>#{{ orderId() }}</bdi>
+    </h1>
+  </header>
+}
+@if (error()) {
+  <p class="feedback warning" role="alert">{{ error() }}</p>
+}
+@if (busy()) {
+  <p role="status">جاري التحديث…</p>
+}
+@if (market(); as m) {
+  <div class="flow-stack">
+    <section class="panel flow-stack">
+      <div class="compact-row">
+        <h2>قرية الاستقبال · {{ m.village ?? 'راجع بيانات القرية' }}</h2>
+        <span class="order-status" [attr.data-state]="m.available && !m.blocked ? 'completed' : 'neutral'">{{
+          m.blocked ? 'استقبال متوقف' : m.available ? 'متاح الآن' : 'غير متاح'
+        }}</span>
+      </div>
+      @if(m.penaltyBlocked){
+        <p class="feedback warning">إيقاف قيادة سارٍ على الالتزامات الجديدة. راجع مدة القرار وحق الاعتراض.</p>
+        <a class="text-link" routerLink="/drive/violations">راجع المخالفات والاعتراضات</a>
+      }
+      @if (m.debt>=m.limit) {
+        <p role="status" class="feedback warning">
+          المديونية {{ money(m.debt) }} بلغت حد {{ money(m.limit) }} أو تجاوزته. استقبال الطلبات والعروض
+          الجديدة متوقف. تقدر تكمل التزاماتك المؤكدة.
+        </p>
+        <a class="text-link" routerLink="/drive/finance">راجع كشف المديونية والتسويات</a>
+      }
+      @if (m.temporary; as permit) {
+        <p>
+          استقبال مؤقت بعد الطلب <bdi>#{{ permit.orderId }}</bdi> لحد {{ date(permit.until) }} بتوقيت مصر
+        </p>
+        <div>
+          <button type="button" class="button secondary" [disabled]="busy()" (click)="home()">
+            ارجع للقرية الأساسية
+          </button>
+        </div>
+      }
+      <div class="action-row">
+        @if (page() === 'home' || page() === 'available') {
+          <button
+            class="button secondary"
+            type="button"
+            [disabled]="busy()"
+            [attr.aria-pressed]="m.available"
+            (click)="toggle(m.available)"
+          >
+            {{ m.blocked ? (m.available?'إلغاء التوفر':'تفعيل التوفر بعد زوال المنع') : m.available ? 'أوقف استقبال طلبات جديدة' : 'فعّل متاح الآن' }}
+          </button>
+        }
+        @if (page() === 'home') {
+          <a class="button primary" routerLink="/drive/available">شوف الطلبات المتاحة</a>
+        }
+        <button type="button" class="button secondary" [disabled]="busy()" (click)="update()">تحديث</button>
+      </div>
+    </section>
+    @if (page() === 'home') {
+      <h2>التزاماتك المؤكدة</h2>
+    }
+    @if (assigned(); as order) {
+      @if (order.confirmation; as c) {
+        <section class="panel flow-stack">
+          <div class="compact-row">
+            <h2>اختارك العميل</h2>
+            <strong>{{ money(c.pricePiasters) }}</strong>
+          </div>
+          <p>
+            {{ order.request.timing === 'scheduled' ? 'ميعاد الخدمة' : 'الوصول المتوقع' }}
+            {{ date(c.arrivalAt) }} بتوقيت مصر
+          </p>
+          <p>
+            تواصل مع العميل
+            <a class="text-link" [href]="'tel:' + order.customer"
+              ><bdi dir="ltr">{{ order.customer }}</bdi></a
+            >
+          </p>
+          <wasla-execution [order]="order" roleName="driver" (updated)="changed($event)" />
+          <wasla-request-summary [request]="order.request" />
+        </section>
+      }
+    } @else {
+      <div [class.driver-grid]="page() !== 'detail'" class="flow-stack">
+        @for (item of list(); track item.orderId) {
+          <article class="panel flow-stack">
+            <div class="compact-row">
+              <h2>
+                {{ services[item.kind].label }} <bdi>#{{ item.orderId }}</bdi>
+              </h2>
+              <strong>{{ item.scheduledAt ? date(item.scheduledAt) + ' بتوقيت مصر' : 'فوري' }}</strong>
+            </div>
+            @if(item.replyUntil){<p class="feedback">طلب مباشر لك · الرد قبل {{date(item.replyUntil)}} بتوقيت مصر</p>}
+            <p>{{ services[item.kind].pickupLabel }} · {{ item.origin }} ← {{ item.destination }}</p>
+            <p>
+              {{ payment[item.payment] }}
+              @switch (item.kind) {
+                @case ('ride') {
+                  · {{ item.passengers }} ركاب · {{ item.luggage ? 'مع أمتعة' : 'بدون أمتعة' }}
+                }
+                @case ('parcel') {
+                  · الدفع على {{ item.payer === 'sender' ? 'المرسل' : 'المستلم' }}
+                }
+                @case ('shopping') {
+                  · {{ item.items }} أصناف · {{ item.units }} وحدة
+                }
+              }
+            </p>
+            @if (item.kind === 'shopping') {
+              <p>
+                ميزانية المنتجات {{ money(item.budgetPiasters ?? 0) }} ·
+                {{ item.funding === 'customer' ? 'العميل يموّل مقدمًا' : 'السائق يدفع مؤقتًا' }}. العرض لأجرة
+                التوصيل فقط.
+              </p>
+            }
+            @if (page() === 'available' || (page() === 'detail' && job())) {
+              <p>
+                المقترح <strong>{{ money(item.pricePiasters) }}</strong>
+              </p>
+            }
+            @if (quote(item); as q) {
+              <p class="feedback" [class.warning]="q.status === 'expired' || q.status === 'closed'">
+                {{ q.phase && q.phase !== 'assigned' ? phases[q.phase] : labels[q.status] }} · عرضك
+                {{ money(q.pricePiasters) }} · {{ q.eta }} دقيقة
+                @if (q.status === 'active') {
+                  · صالح لحد {{ date(q.expiresAt) }} بتوقيت مصر
+                }
+              </p>
+            }
+            @if (page() !== 'detail') {
+              <div>
+                <a class="button secondary" [routerLink]="['/drive/orders', item.orderId]">تفاصيل الطلب</a>
+              </div>
+            } @else if (job() && !sent()) {
+              <form class="form-grid" (ngSubmit)="submit(item)" ngNativeValidate>
+                <label class="field"
+                  >سعر العرض
+                  <select name="offerMode" [(ngModel)]="mode">
+                    <option value="proposed">أوافق على السعر المقترح</option>
+                    <option value="alternative">سعر بديل</option>
+                  </select>
+                </label>
+                @if (mode === 'alternative') {
+                  <label class="field"
+                    >السعر بالجنيه<input
+                      required
+                      name="offerPrice"
+                      type="number"
+                      min="1"
+                      max="100000"
+                      step="0.01"
+                      [(ngModel)]="price"
+                  /></label>
+                }
+                <label class="field"
+                  >{{ item.scheduledAt ? 'وقت الطريق قبل الحجز بالدقائق' : 'دقائق الوصول من تأكيد العميل'
+                  }}<input required name="eta" type="number" min="1" max="180" step="1" [(ngModel)]="eta"
+                /></label>
+                <div class="action-row">
+                  <button class="button primary" [disabled]="busy()" type="submit">
+                    {{ previous() ? 'تجديد العرض' : 'إرسال العرض' }}
+                  </button>
+                  @if(item.replyUntil){<button type="button" class="button secondary" [disabled]="busy()" (click)="decline(item)">رفض الطلب المباشر</button>}
+                </div>
+              </form>
+              <p class="muted">العرض ينتظر اختيار العميل. بيانات التواصل والعنوان بتظهر بعد التأكيد.</p>
+            } @else if (sent()) {
+              <div><a class="button secondary" routerLink="/drive/offers">راجع عروضي</a></div>
+            }
+          </article>
+        } @empty {
+          @if (!busy()) {
+            <p class="feedback">
+              {{
+                page() === 'detail'
+                  ? (m.cancelledInvitations.includes(orderId() ?? 0) ? 'الطلب ملغي.' : 'الطلب غير متاح حاليًا.')
+                  : page() === 'available' && !m.available
+                    ? 'فعّل التوفر عشان تستقبل طلبات.'
+                    : 'مفيش طلبات هنا حاليًا.'
+              }}
+            </p>
+          }
+        }
+      </div>
+    }
+  </div>
+} @else if (!busy()) {
+  <button type="button" class="button secondary" (click)="update()">إعادة المحاولة</button>
+}

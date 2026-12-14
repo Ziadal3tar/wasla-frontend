@@ -1,0 +1,14 @@
+{
+  "index": "/index.html",
+  "navigationUrls": ["/**","!/**/*.*","!/**/*__*","!/**/*__*/**","!/shared","!/api/**","!/socket.io/**"],
+  "assetGroups": [
+    {
+      "name": "wasla",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/index.html", "/*.css", "/*.js", "/manifest.webmanifest", "/icon-*.png", "/wasla.svg", "/courier.webp", "/media/**", "/driver-demo-*"]
+      }
+    }
+  ]
+}
+

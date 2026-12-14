@@ -1,0 +1,87 @@
+<div class="container orders-page">
+  <header class="orders-heading">
+    <div><h1 tabindex="-1">طلباتي</h1><p>شوف حالة كل طلب واعرف إيه الخطوة الجاية.</p></div>
+    <a class="button primary" routerLink="/" fragment="services">
+      <svg [lucideIcon]="plus" [size]="19" aria-hidden="true" /> طلب جديد
+    </a>
+  </header>
+
+  @if(records?.error){<p class="feedback warning" role="alert">{{records?.error}}</p>}
+  @if (created) { <p class="feedback created-feedback" role="status">طلبك اتسجّل. <a class="text-link" [routerLink]="['/orders',created.id]">تفاصيل الطلب <bdi>#{{created.id}}</bdi></a></p> }
+
+  <section aria-label="قائمة الطلبات">
+    <div class="order-tools">
+      <div class="status-filters" role="group" aria-label="فلتر حالة الطلب">
+        @for (item of filters; track item.value) {
+          <button type="button" [attr.aria-pressed]="filter() === item.value" (click)="filter.set(item.value)">{{ item.label }}</button>
+        }
+      </div>
+      <label class="field service-filter-label">
+        <span class="sr-only">فلتر نوع الخدمة</span>
+        <select #serviceFilter [value]="kind()" (change)="kind.set(serviceFilter.value)">
+          <option value="all">كل الخدمات</option>
+          @for (kind of options; track kind) { <option [value]="kind">{{ services[kind].label }}</option> }
+        </select>
+      </label>
+    </div>
+    @if(more()){<p>العدد والفلاتر للطلبات المحمّلة فقط. <button class="text-link" [disabled]="loading()" (click)="older()">تحميل طلبات أقدم</button></p>}
+    @if(failed()){<p role="alert">تعذّر تحميل السجلات. حاول تاني.</p>}
+    <p class="results-count" role="status">عدد الطلبات <strong>{{ number.format(filtered().length) }}</strong></p>
+
+    <ul class="order-list">
+      @for (order of filtered(); track order.id) {
+        @let info = status(order, store.now());
+        <li>
+          <article class="order-card" [attr.aria-labelledby]="'order-title-' + order.id">
+            <div class="order-top">
+              <div class="order-identity">
+                <span class="icon-tile"><svg [lucideIcon]="services[order.request.kind].icon" [size]="24" aria-hidden="true" /></span>
+                <div>
+                  <p class="order-number">طلب <bdi dir="ltr">#{{ order.id }}</bdi></p>
+                  <h2 [id]="'order-title-' + order.id"><a class="order-title-link" [routerLink]="['/orders', order.id]">{{ services[order.request.kind].label }}</a></h2>
+                </div>
+              </div>
+              <span class="order-status" [attr.data-state]="info.tone">{{ info.label }}</span>
+            </div>
+            <p class="order-route">
+              <span>{{ address(order.request.pickup) }}</span>
+              <svg [lucideIcon]="arrow" [size]="17" aria-hidden="true" />
+              <span><span class="sr-only">إلى </span>{{ address(order.request.destination) }}</span>
+            </p>
+            <div class="order-update" [class.has-offer]="info.tone === 'offer'">
+              <div>
+                @if (isUpcoming(order, store.now())) { <h3>الحجز {{ date(order.request.scheduledAt) }}</h3> }
+                <p>{{ info.next }}</p>
+                @if (!order.accepted && !order.cancelled) {
+                  @for (offer of order.offers; track offer.id; let isFirst = $first) {
+                    @if (isFirst && isValid(offer, store.now())) {
+                      <p class="offer-snippet"><strong>{{ currency(offer.price) }}</strong> · الوصول خلال {{ number.format(offer.eta) }} دقايق</p>
+                    }
+                  }
+                }
+              </div>
+              <a class="button secondary" [routerLink]="['/orders', order.id]" [attr.aria-label]="'تفاصيل طلب ' + number.format(order.id)">تفاصيل الطلب</a>
+            </div>
+            @if(records && !order.cancelled && !order.confirmation){
+              <wasla-cancel-pending [id]="order.id" (updated)="update($event)" />
+            }
+            @if(records && order.confirmation && !order.cancelled){<p>السائق {{order.confirmation.driver}}</p>}
+          </article>
+        </li>
+      }
+    </ul>
+    @if (!filtered().length) {
+      <div class="empty-state">
+        <span class="icon-tile"><svg [lucideIcon]="clipboard" [size]="25" aria-hidden="true" /></span>
+        <h2>مفيش طلبات هنا</h2>
+        <p>{{ kind() === 'all' ? 'جرّب تبويب تاني أو ابدأ طلب جديد من الخدمات.' : 'غيّر نوع الخدمة عشان تشوف طلبات تانية.' }}</p>
+        @if (kind() !== 'all') {
+          <button type="button" class="button secondary" (click)="kind.set('all')">اعرض كل الخدمات</button>
+        } @else {
+          <a class="button secondary" routerLink="/" fragment="services">اختار خدمة</a>
+        }
+      </div>
+    }
+  </section>
+</div>
+

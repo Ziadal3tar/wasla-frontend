@@ -1,0 +1,452 @@
+@let driver = mode() === 'driver';
+@let frozen = busy() || !!retry();
+<div class="flow-stack">
+  @if (!driver) {
+    @if (recordId()) {
+      <a class="text-link" [routerLink]="'/admin/' + mode()">العودة للقائمة</a>
+    }
+    <header class="admin-heading">
+      <p class="flow-kicker">إدارة وصلة</p>
+      <h1 tabindex="-1">{{ mode() === 'finance' ? 'كشف مديونية السائقين' : 'مراجعة التسويات' }}</h1>
+    </header>
+  }
+  <div class="compact-row">
+    <p>التحويل والتحصيل خارج وصلة. كل الأوقات بتوقيت مصر.</p>
+    <button class="button secondary" type="button" [disabled]="frozen" (click)="load()">
+      تحديث البيانات
+    </button>
+  </div>
+  @if (error()) {
+    <p role="alert" class="feedback warning">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p role="status" class="feedback">{{ success() }}</p>
+  }
+  @if (retry(); as pending) {
+    <div>
+      <button type="button" class="button primary" (click)="send(pending)" [disabled]="busy()">
+        إعادة نفس المحاولة
+      </button>
+    </div>
+  }
+  @if (busy()) {
+    <p role="status">جاري التحديث…</p>
+  }
+  @if (!driver && !recordId()) {
+    <form class="panel form-grid form-columns" (ngSubmit)="load(0)">
+      <label class="field"
+        >اسم السائق أو رقم الموبايل<input type="search" name="driverSearch" maxlength="100" [(ngModel)]="q"
+      /></label>
+      @if (mode() === 'settlements') {
+        <label class="field"
+          >رقم التسوية<input name="settlementNumber" inputmode="numeric" [(ngModel)]="number"
+        /></label>
+        <label class="field"
+          >الحالة<select name="status" [(ngModel)]="status">
+            <option value="">كل الحالات</option>
+            <option value="pending">قيد المراجعة</option>
+            <option value="approved">معتمدة</option>
+            <option value="rejected">مرفوضة</option>
+          </select></label
+        >
+      }
+      <div><button class="button primary" [disabled]="frozen" type="submit">بحث</button></div>
+    </form>
+  }
+  @if (drivers(); as data) {
+    <section class="panel flow-stack">
+      <div class="compact-row">
+        <h2>وسيلة التحصيل الحالية</h2>
+        <a routerLink="/admin/settings" class="text-link">ضبط حد المديونية</a>
+      </div>
+      @if (data.method; as m) {
+        <p>
+          {{ m.label }} · {{ m.channel === 'wallet' ? 'محفظة' : 'حساب بنكي' }} ·
+          <bdi dir="ltr">{{ m.destination }}</bdi>
+        </p>
+      } @else {
+        <p>لم تُضبط وسيلة تحصيل.</p>
+      }
+      <details>
+        <summary>تغيير وسيلة التحصيل</summary>
+        <form class="form-grid" (ngSubmit)="saveMethod()" ngNativeValidate>
+          <label class="field"
+            >النوع<select name="channel" [(ngModel)]="channel">
+              <option value="wallet">محفظة</option>
+              <option value="bank">حساب بنكي</option>
+            </select></label
+          >
+          <label class="field"
+            >رقم الحساب أو المحفظة بالإنجليزية<input
+              name="destination"
+              required
+              minlength="4"
+              maxlength="80"
+              [(ngModel)]="destination"
+          /></label>
+          <label class="field"
+            >اسم المستفيد وتعليمات التحويل<input name="label" required maxlength="400" [(ngModel)]="label"
+          /></label>
+          <div>
+            <button type="submit" class="button primary" [disabled]="frozen">حفظ وسيلة التحصيل</button>
+          </div>
+        </form>
+      </details>
+    </section>
+    <div class="admin-card-grid">
+      @for (b of data.rows; track b.id) {
+        <article class="panel flow-stack">
+          <div class="compact-row">
+            <h2>{{ b.name }}</h2>
+            <bdi>{{ b.phone }}</bdi>
+          </div>
+          <p>
+            العمولات {{ money(b.commissions) }} · المسدد {{ money(b.paid) }} · التصحيحات
+            {{ money(b.corrections) }}
+          </p>
+          <p>
+            صافي المديونية <strong>{{ money(b.debt) }}</strong> من حد {{ money(b.limit) }}
+          </p>
+          <a class="button secondary" [routerLink]="['/admin/finance', b.id]">كشف المديونية</a>
+        </article>
+      } @empty {
+        <p>لا توجد نتائج.</p>
+      }
+    </div>
+  }
+  @if (queue(); as data) {
+    <div class="admin-card-grid">
+      @for (r of data.rows; track r.id) {
+        <article class="panel flow-stack">
+          <div class="compact-row">
+            <h2>
+              تسوية <bdi>#{{ r.id }}</bdi>
+            </h2>
+            <span class="order-status">{{ statusLabels[r.status] }}</span>
+          </div>
+          <p>{{ r.name }} · {{ money(r.amount) }} · {{ date(r.submittedAt) }}</p>
+          <a class="button secondary" [routerLink]="['/admin/settlements', r.id]">مراجعة التسوية</a>
+        </article>
+      } @empty {
+        <p>لا توجد تسويات مطابقة.</p>
+      }
+    </div>
+  }
+  @if (report()?.balance ?? review()?.balance; as b) {
+    <section class="panel flow-stack">
+      <div class="compact-row">
+        <h2>{{ b.name }}</h2>
+        <bdi>{{ b.phone }}</bdi>
+      </div>
+      <div class="driver-grid">
+        <div>
+          <h3>صافي المديونية</h3>
+          <p class="driver-metric" data-testid="settlement-debt" [attr.data-piasters]="b.debt">
+            {{ money(b.debt) }}
+          </p>
+        </div>
+        <div>
+          <h3>حد المديونية</h3>
+          <p class="driver-metric">{{ money(b.limit) }}</p>
+        </div>
+        <div>
+          <h3>المتبقي حتى الإيقاف</h3>
+          <p class="driver-metric">{{ money(remaining(b)) }}</p>
+        </div>
+      </div>
+      @if (b.debt >= b.limit) {
+        <p class="feedback warning">
+          استقبال الطلبات الجديدة متوقف لبلوغ حد المديونية. الالتزامات المؤكدة مستمرة.
+        </p>
+      }
+      <dl class="summary-grid">
+        <div>
+          <dt>إجمالي العمولات</dt>
+          <dd>{{ money(b.commissions) }}</dd>
+        </div>
+        <div>
+          <dt>المسدّد المعتمد</dt>
+          <dd>{{ money(b.paid) }}</dd>
+        </div>
+        <div>
+          <dt>صافي التصحيحات</dt>
+          <dd>{{ money(b.corrections) }}</dd>
+        </div>
+      </dl>
+      <p>طلبات مكتملة · مشاوير {{ b.rides }} · طرود {{ b.parcels }} · مشتريات {{ b.shopping }}</p>
+      <p class="muted">
+        المديونية تخص العمولات فقط. لا تشمل أجرة الخدمة أو ثمن المنتجات. الحجز لا يستحق عمولة قبل الإتمام.
+      </p>
+    </section>
+  }
+  @if (review(); as data) {
+    @let r = data.settlement;
+    <section class="panel flow-stack" data-testid="settlement-record">
+      <div class="compact-row">
+        <h2>
+          تسوية <bdi>#{{ r.id }}</bdi>
+        </h2>
+        <span class="order-status">{{ statusLabels[r.status] }}</span>
+      </div>
+      <p>
+        {{ r.kind === 'full' ? 'كاملة' : 'جزئية' }} · <strong>{{ money(r.amount) }}</strong> ·
+        {{ date(r.submittedAt) }}
+      </p>
+      <p>
+        {{ r.label }} · <bdi>{{ r.destination }}</bdi> · مرجع السائق
+        <bdi>{{ r.reference || 'غير متاح' }}</bdi>
+      </p>
+      <a class="text-link" [routerLink]="['/admin/finance', r.driverId]">افتح كشف المديونية</a>
+      <details>
+        <summary>معاينة إثبات التحويل</summary>
+        <img [src]="'/api/settlements/' + r.id + '/proof'" alt="صورة إثبات التسوية" />
+      </details>
+      @if (r.status === 'pending') {
+        <p class="feedback warning">
+          الصورة وحدها لا تثبت وصول المال. طابق الحساب والمبلغ ومرجع التحويل مع سجل التحصيل الخارجي.
+        </p>
+        @if (r.amount > data.balance.debt) {
+          <p role="alert" class="feedback warning">
+            المبلغ أكبر من المديونية الحالية. احتفظنا بالطلب للمراجعة دون تغيير.
+          </p>
+        }
+        <label class="field"
+          >مرجع التحويل المراجع إن وُجد<input
+            name="verifiedReference"
+            [(ngModel)]="verified"
+            maxlength="100"
+            [disabled]="frozen"
+        /></label>
+        @if (!verified.trim()) {
+          <p>بدون مرجع موثوق يلزم فحص التكرار يدويًا.</p>
+        }
+        <label class="check-field"
+          ><input type="checkbox" name="confirmed" [(ngModel)]="confirmed" [disabled]="frozen" />راجعت سجل
+          التحصيل وتأكدت من وصول المبلغ وعدم تكراره</label
+        >
+        <label class="field"
+          >سبب القرار الظاهر للسائق<textarea
+            name="decisionReason"
+            rows="2"
+            maxlength="400"
+            [(ngModel)]="reason"
+            [disabled]="frozen"
+          ></textarea>
+        </label>
+        <div class="action-row">
+          <button
+            class="button primary"
+            type="button"
+            [disabled]="frozen || !reason.trim() || !confirmed || r.amount > data.balance.debt"
+            (click)="decide(r.id, true)"
+          >
+            اعتمد التسوية
+          </button>
+          <button
+            class="button secondary"
+            type="button"
+            [disabled]="frozen || !reason.trim()"
+            (click)="decide(r.id, false)"
+          >
+            ارفض التسوية
+          </button>
+        </div>
+      } @else {
+        <p>{{ r.reason }} · {{ date(r.decidedAt!) }}</p>
+        <p>
+          المسؤول <bdi>{{ r.actor }}</bdi> · مرجع المراجعة {{ r.verifiedReference || 'غير متاح' }}
+        </p>
+      }
+    </section>
+  }
+  @if (report(); as data) {
+    @if (driver) {
+      <section class="panel flow-stack">
+        <h2>طلب تسوية</h2>
+        @if (data.method; as m) {
+          <p>
+            {{ m.label }} · {{ m.channel === 'wallet' ? 'محفظة' : 'حساب بنكي' }} ·
+            <bdi dir="ltr">{{ m.destination }}</bdi>
+          </p>
+          <p class="muted">الطلب لا يخصم من الدين إلا بعد تأكيد الإدارة وصول المبلغ.</p>
+          @if (data.balance.debt > 0) {
+            <form class="form-grid" ngNativeValidate (ngSubmit)="submit(data, proof)">
+              <label class="field"
+                >نوع التسوية<select name="settlementType" [(ngModel)]="type" [disabled]="frozen">
+                  <option value="partial">جزئية</option>
+                  <option value="full">كاملة</option>
+                </select></label
+              >
+              @if (type === 'partial') {
+                <label class="field"
+                  >المبلغ بالجنيه<input
+                    name="settlementAmount"
+                    min="0.01"
+                    [max]="(data.balance.debt - 1) / 100"
+                    type="number"
+                    step="0.01"
+                    required
+                    [(ngModel)]="amount"
+                    [disabled]="frozen"
+                /></label>
+              } @else {
+                <p>المبلغ الكامل {{ money(data.balance.debt) }}</p>
+              }
+              <label class="field"
+                >مرجع التحويل إن وُجد<input
+                  name="reference"
+                  maxlength="100"
+                  [(ngModel)]="reference"
+                  [disabled]="frozen"
+              /></label>
+              <label class="field"
+                >إثبات التحويل · PNG أو JPEG حتى ٢ ميجابايت<input
+                  #proof
+                  name="proof"
+                  type="file"
+                  required
+                  accept="image/png,image/jpeg"
+                  (change)="choose(proof)"
+                  [disabled]="frozen"
+              /></label>
+              <div>
+                <button type="submit" class="button primary" [disabled]="frozen || !file">
+                  إرسال طلب التسوية
+                </button>
+              </div>
+            </form>
+          } @else {
+            <p>لا توجد مديونية حاليًا.</p>
+          }
+        } @else {
+          <p>بانتظار ضبط وسيلة التحصيل من الإدارة.</p>
+        }
+      </section>
+    }
+    <section class="panel flow-stack">
+      <h2>طلبات التسوية</h2>
+      @for (r of data.settlements.rows; track r.id) {
+        <article class="compact-record" [attr.data-settlement]="r.id">
+          <div>
+            <strong
+              >تسوية <bdi>#{{ r.id }}</bdi> · {{ statusLabels[r.status] }}</strong
+            >
+            <p>
+              {{ r.kind === 'partial' ? 'جزئية' : 'كاملة' }} · {{ money(r.amount) }} ·
+              {{ date(r.submittedAt) }}
+            </p>
+            <p>
+              المرجع {{ r.reference || 'غير متاح' }} · {{ r.label }} · <bdi>{{ r.destination }}</bdi>
+            </p>
+            @if (r.reason) {
+              <p>{{ r.reason }} · {{ date(r.decidedAt!) }}</p>
+            }
+            @if (driver) {
+              <details>
+                <summary>إثبات التحويل</summary>
+                <img loading="lazy" [src]="'/api/settlements/' + r.id + '/proof'" alt="إثبات التحويل" />
+              </details>
+            } @else {
+              <a class="text-link" [routerLink]="['/admin/settlements', r.id]">مراجعة التسوية</a>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p>لا توجد طلبات تسوية.</p>
+      }
+      @if (requests || data.settlements.more) {
+        <div class="action-row">
+          <button
+            class="button secondary"
+            [disabled]="frozen || !requests"
+            (click)="load(page, requests - 1)"
+          >
+            الأحدث</button
+          ><button
+            class="button secondary"
+            [disabled]="frozen || !data.settlements.more"
+            (click)="load(page, requests + 1)"
+          >
+            الأقدم
+          </button>
+        </div>
+      }
+    </section>
+    <section class="panel flow-stack">
+      <h2>حركات كشف الحساب</h2>
+      @for (e of data.entries.rows; track e.kind + e.id) {
+        <article class="compact-record">
+          <div>
+            <strong
+              >{{ kinds[e.kind] }} <bdi>#{{ e.id }}</bdi> · {{ money(e.amount) }}</strong
+            >
+            <p>
+              @if (e.service) {
+                {{ services[e.service].label }} ·
+              }
+              {{ date(e.postedAt) }}
+            </p>
+            @if (e.kind === 'correction') {
+              <p>
+                على {{ e.commissionId ? 'عمولة الطلب' : 'التسوية' }}
+                <bdi>#{{ e.commissionId ?? e.settlementId }}</bdi> · المسؤول <bdi>{{ e.actor }}</bdi>
+              </p>
+            }
+            @if (e.reason) {
+              <p>{{ e.reason }}</p>
+            }
+            @if (!driver && e.kind !== 'correction') {
+              <button
+                type="button"
+                class="button secondary"
+                [disabled]="frozen"
+                (click)="selected.set(e); reason = ''; correction = null"
+              >
+                تصحيح الحركة
+              </button>
+            }
+            @if (selected() === e) {
+              <form class="form-grid" ngNativeValidate (ngSubmit)="adjust(e)">
+                <label class="field"
+                  >التصحيح بالقروش (سالب للتخفيض)<input
+                    name="correctionAmount"
+                    type="number"
+                    step="1"
+                    required
+                    [(ngModel)]="correction"
+                /></label>
+                <label class="field"
+                  >سبب التصحيح<textarea
+                    name="reason"
+                    required
+                    maxlength="400"
+                    [(ngModel)]="reason"
+                  ></textarea>
+                </label>
+                <div>
+                  <button
+                    class="button primary"
+                    type="submit"
+                    [disabled]="frozen || !reason.trim() || !correction"
+                  >
+                    أضف قيد التصحيح
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p>لا توجد حركات.</p>
+      }
+    </section>
+  }
+  @let more = drivers()?.more || queue()?.more || report()?.entries?.more;
+  @if (page || more) {
+    <div class="action-row">
+      <button class="button secondary" [disabled]="frozen || !page" (click)="load(page - 1)">السابق</button
+      ><span>صفحة {{ page + 1 }}</span
+      ><button class="button secondary" [disabled]="frozen || !more" (click)="load(page + 1)">التالي</button>
+    </div>
+  }
+</div>

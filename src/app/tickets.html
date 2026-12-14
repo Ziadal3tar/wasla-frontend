@@ -1,0 +1,378 @@
+<div class="flow-stack">
+  @if (admin()) {
+    <header class="admin-heading">
+      <h1 tabindex="-1">الشكاوى والنزاعات</h1>
+      <p>البلاغات العاجلة المفتوحة أولًا. فتح القائمة لا يعرض الأدلة الخاصة.</p>
+    </header>
+  }
+  @if (error()) {
+    <p class="feedback warning" role="alert">{{ error() }}</p>
+  }
+  @if (pending(); as retry) {
+    @if (!busy()) {
+      <button class="button primary" (click)="write(retry)">إعادة نفس المحاولة</button>
+    }
+  }
+  @if (busy()) {
+    <p role="status">جاري التحديث…</p>
+  }
+  @if (!admin()) {
+    <p class="muted">
+      الدعم بالمراجعة اليدوية من غير ساعات استجابة مضمونة. البلاغ العاجل له أولوية في القائمة. في خطر فوري
+      اتصل بالطوارئ المحلية.
+    </p>
+  }
+  @if (selected() || filter()) {
+    <a class="text-link" [routerLink]="admin() ? '/admin/tickets' : support()">كل الشكاوى</a>
+  }
+  @if (!selected()) {
+    @if (!admin()) {
+      <section class="panel flow-stack">
+        <h2>فتح شكوى مرتبطة بطلب</h2>
+        <form (ngSubmit)="create(files)" ngNativeValidate>
+          <fieldset class="flow-stack" [disabled]="busy() || !!pending()">
+            <div class="form-grid form-columns">
+              <label class="field"
+                >رقم الطلب<input name="ticketOrder" min="1" type="number" required [(ngModel)]="orderId"
+              /></label>
+              <label class="field"
+                >سبب الشكوى<select name="ticketReason" [(ngModel)]="reason">
+                  <option value="incident">بلاغ عاجل أثناء الخدمة</option>
+                  <option value="conduct">سلوك أحد الطرفين</option>
+                  <option value="service">جودة الخدمة</option>
+                  <option value="price">المبلغ المتفق عليه</option>
+                </select></label
+              >
+            </div>
+            <label class="field"
+              >تفاصيل للمراجع فقط<textarea
+                name="ticketDetails"
+                rows="3"
+                required
+                minlength="3"
+                maxlength="1000"
+                [(ngModel)]="details"
+              ></textarea>
+            </label>
+            <label class="field"
+              >أدلة خاصة اختيارية · صورتان JPEG أو PNG حتى ٢ ميجابايت لكل صورة<input
+                type="file"
+                #files
+                name="ticketFiles"
+                multiple
+                accept="image/png,image/jpeg"
+            /></label>
+            <p class="muted">تسجيل الشكوى لا يوقف الحساب أو يغيّر المديونية أو ينهي الخدمة.</p>
+            <div>
+              <button type="submit" class="button primary">
+                {{ reason === 'incident' ? 'إرسال البلاغ العاجل' : 'تسجيل الشكوى' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    }
+    <div class="compact-row">
+      <h2>{{ filter() ? 'شكاوى الطلب رقم ' + filter() : 'الشكاوى' }}</h2>
+      <button class="button secondary" [disabled]="busy()" (click)="load()">تحديث القائمة</button>
+    </div>
+    <div class="ticket-list">
+      @for (t of list(); track t.id) {
+        <article class="panel flow-stack">
+          <h3>
+            {{ reasons[t.reason] }} · <bdi>#{{ t.id }}</bdi>
+          </h3>
+          <p>
+            طلب <bdi>#{{ t.orderId }}</bdi> · {{ labels[t.status] }}
+          </p>
+          @if (t.urgent) {
+            <strong class="field-error">أولوية عاجلة</strong>
+          }
+          <small>آخر تحديث {{ date(t.updatedAt) }}</small>
+          <a
+            class="button secondary"
+            [routerLink]="admin() ? ['/admin/tickets', t.id] : [support()]"
+            [queryParams]="admin() ? {} : { ticket: t.id }"
+            >فتح الشكوى</a
+          >
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p class="panel muted">مفيش شكاوى هنا حاليًا.</p>
+        }
+      }
+    </div>
+  }
+  @if (ticket(); as t) {
+    @let active = t.status === 'open' || t.status === 'waiting' || t.status === 'appealed';
+    <section class="panel flow-stack">
+      <div class="compact-row">
+        <h2>
+          شكوى <bdi>#{{ t.id }}</bdi> · {{ reasons[t.reason] }}
+        </h2>
+        <button class="button secondary" [disabled]="busy() || !!pending()" (click)="load()">
+          تحديث الشكوى
+        </button>
+      </div>
+      <strong>{{ labels[t.status] }}{{ t.urgent ? ' · أولوية عاجلة' : '' }}</strong>
+      <p>آخر تحديث {{ date(t.updatedAt) }} بتوقيت مصر</p>
+      @if (admin() && !grants?.operations) {
+        <p>
+          طلب رقم <bdi>#{{ t.orderId }}</bdi>
+        </p>
+      } @else {
+        <a
+          class="text-link"
+          [routerLink]="[admin() ? '/admin/orders' : t.driver ? '/drive/orders' : '/orders', t.orderId]"
+          >تفاصيل الطلب <bdi>#{{ t.orderId }}</bdi></a
+        >
+      }
+      @if (t.sourceVersion) {
+        <p>مرتبطة بإجراء التنفيذ رقم {{ t.sourceVersion }}.</p>
+      }
+      @if (t.custodyAction; as a) {
+        <p>
+          إجراء العهدة رقم {{ a.version }} ·
+          {{ a.action === 'resume' ? 'استئناف التسليم' : 'توثيق نقل العهدة' }} · {{ date(a.at) }}
+        </p>
+      }
+      @if (t.custody) {
+        <p class="feedback warning">
+          العهدة مع السائق. إغلاق الشكوى لا ينهيها. توثيق نقل العهدة أو استئناف التسليم من تفاصيل الطلب.
+        </p>
+      }
+      @if (t.details) {
+        <p>{{ t.details }}</p>
+      }
+      @for (file of t.files; track file) {
+        <a
+          class="text-link"
+          target="_blank"
+          rel="noopener"
+          [href]="'/api/tickets/' + t.id + '/evidence/' + file"
+          >دليلي المرفق {{ file }}</a
+        >
+      }
+      @for (e of t.history; track e.id) {
+        <article class="compact-record">
+          <div>
+            <strong>{{ actions[e.kind] }}</strong>
+            <p>{{ e.body }}</p>
+            <small>{{ date(e.at) }}</small>
+          </div>
+          @if (admin() && grants?.operations && e.violationId) {
+            <a class="text-link" [routerLink]="['/admin/appeals', e.violationId]"
+              >قرار الواقعة #{{ e.violationId }}</a
+            >
+          } @else if (
+            admin() && grants?.operations && t.settled && $last && e.plan?.kind === 'none' && !hasApplied(t)
+          ) {
+            <a
+              class="text-link"
+              routerLink="/admin/appeals"
+              [queryParams]="{ order: t.orderId, ticket: t.id, decision: e.id }"
+              >تسجيل نتيجة فحص مخالفة</a
+            >
+          }
+          @if (admin() && e.plan && e.plan.kind !== 'none') {
+            <div>
+              <p>
+                {{
+                  e.plan.kind === 'reduce'
+                    ? 'تخفيض العمولة بمقدار ' + money(e.plan.amount)
+                    : 'رفع إيقاف القيادة'
+                }}
+              </p>
+              @if (e.appliedAt) {
+                <p>تم التنفيذ {{ date(e.appliedAt) }} · قيد {{ e.correctionId || e.accountDecisionId }}</p>
+              } @else if (
+                $last && t.settled && !(e.plan.kind === 'reduce' ? grants?.finance : grants?.operations)
+              ) {
+                <p>بانتظار اعتماد مسؤول يملك صلاحية التنفيذ</p>
+              } @else if ($last && t.settled) {
+                <button class="button secondary" [disabled]="busy() || !!pending()" (click)="apply(t, e.id)">
+                  اعتماد تنفيذ الأثر
+                </button>
+              } @else {
+                <small>لم يُنفذ هذا المقترح</small>
+              }
+            </div>
+          }
+        </article>
+      }
+      @if (t.canAppeal) {
+        <p>
+          لك اعتراض مستقل على القرار الأول حتى {{ date(t.appealUntil!) }} بتوقيت مصر. الأثر التنفيذي ينتظر
+          انتهاء المهلة أو حسم اعتراض الطرفين.
+        </p>
+      }
+      @if (!admin() && t.status === 'open') {
+        <p>الخطوة التالية مراجعة الدعم. تابع طلبات التوضيح هنا.</p>
+      }
+      @if (t.status === 'waiting') {
+        <p>بانتظار رد المبلّغ على طلب التوضيح.</p>
+      }
+      @if (t.status === 'appealed') {
+        <p>الاعتراض قيد المراجعة لإصدار النتيجة النهائية.</p>
+      }
+      @if ((t.status === 'decided' || t.status === 'final') && !t.settled && !t.canAppeal) {
+        <p>
+          مهلة الاعتراض للطرفين حتى {{ date(t.appealUntil!) }} بتوقيت مصر. التنفيذ ينتظر حسم الحقوق المتبقية.
+        </p>
+      }
+      @if (t.settled) {
+        <p>انتهت المراجعة. لا يوجد اعتراض إضافي على هذا القرار.</p>
+      }
+    </section>
+    @if (admin() && active) {
+      <section class="panel flow-stack" aria-label="مراجعة الأدلة">
+        <h2>الاطلاع المقيّد</h2>
+        <label class="field"
+          >سبب الاطلاع<select
+            name="purpose"
+            [(ngModel)]="purpose"
+            [disabled]="busy()"
+            (ngModelChange)="clearPrivate()"
+          >
+            <option value="">اختار سببًا لتسجيله</option>
+            <option value="verify_incident">التحقق من الواقعة</option>
+            <option value="check_agreement">مطابقة الاتفاق</option>
+            <option value="verify_delivery">مراجعة التسليم</option>
+            <option value="review_appeal">مراجعة الاعتراض</option>
+          </select></label
+        >
+        <div class="action-row">
+          <button class="button secondary" [disabled]="busy() || !purpose" (click)="inspect(t, 'record')">
+            فتح تفاصيل البلاغ
+          </button>
+          <button class="button secondary" [disabled]="busy() || !purpose" (click)="inspect(t, 'messages')">
+            عرض محادثة الطلب
+          </button>
+        </div>
+        @if (record(); as r) {
+          <p>{{ r.details }}</p>
+          @for (e of r.history; track $index) {
+            <p>
+              {{ e.author === 'driver' ? 'السائق' : e.author === 'customer' ? 'العميل' : 'الإدارة' }} ·
+              {{ actions[e.kind] }} · {{ e.body }}
+            </p>
+            @if (e.note) {
+              <p class="muted">ملاحظة داخلية · {{ e.note }}</p>
+            }
+          }
+          @for (f of r.files; track f) {
+            <button class="text-link" (click)="inspect(t, 'evidence', f)">فتح الدليل {{ f }}</button>
+          }
+        }
+        @if (chat(); as page) {
+          @if (page.more) {
+            <button class="text-link" [disabled]="busy()" (click)="inspect(t, 'messages', page.rows[0].id)">
+              رسائل أقدم
+            </button>
+          }
+          <ul class="chat-list">
+            @for (m of page.rows; track m.id) {
+              <li>
+                <strong>{{ m.sender === 'driver' ? 'السائق' : 'العميل' }}</strong>
+                <p>{{ m.text }}</p>
+                @if (m.attachment) {
+                  <button class="text-link" (click)="inspect(t, 'image', m.id)">عرض صورة المحادثة</button>
+                }
+                <small>{{ date(m.createdAt) }}</small>
+              </li>
+            }
+          </ul>
+        }
+        @if (photo()) {
+          <img [src]="photo()" alt="صورة المراجعة الخاصة" (error)="privateError()" />
+        }
+      </section>
+    }
+    @if ((admin() && active) || (!admin() && ((t.status === 'waiting' && t.mine) || t.canAppeal))) {
+      <section class="panel flow-stack">
+        <form (ngSubmit)="submit(t)" ngNativeValidate>
+          <fieldset class="flow-stack" [disabled]="busy() || !!pending()">
+            @if (admin() && t.status === 'open') {
+              <label class="check-field"
+                ><input type="checkbox" name="ask" [(ngModel)]="ask" />طلب توضيح قبل القرار</label
+              >
+            }
+            <label class="field"
+              >{{
+                admin()
+                  ? ask
+                    ? 'السؤال للمبلّغ'
+                    : 'القرار المسبّب الذي يراه الطرفان'
+                  : t.canAppeal
+                    ? 'سبب الاعتراض'
+                    : 'التوضيح المطلوب'
+              }}
+              <textarea
+                name="caseBody"
+                rows="3"
+                maxlength="1000"
+                minlength="3"
+                required
+                [(ngModel)]="body"
+              ></textarea>
+            </label>
+            @if (admin()) {
+              <p class="muted">لا تذكر بيانات اتصال أو تفاصيل الأدلة الخاصة في الرد.</p>
+              <label class="field"
+                >ملاحظة داخلية اختيارية<textarea
+                  name="caseNote"
+                  rows="2"
+                  maxlength="1000"
+                  [(ngModel)]="note"
+                ></textarea>
+              </label>
+              @if (!ask) {
+                <label class="field"
+                  >الأثر المقترح بعد حسم الاعتراض<select name="casePlan" [(ngModel)]="plan">
+                    <option value="none">دون أثر مالي أو إداري</option>
+                    <option value="reduce">تخفيض عمولة الطلب</option>
+                    <option value="reinstate">رفع إيقاف القيادة</option>
+                  </select></label
+                >
+                @if (plan === 'reduce') {
+                  <label class="field"
+                    >قيمة التخفيض بالجنيه<input
+                      name="caseAmount"
+                      type="number"
+                      min="0.01"
+                      required
+                      step="0.01"
+                      [(ngModel)]="amount"
+                  /></label>
+                }
+              }
+            }
+            <div>
+              <button type="submit" class="button primary">
+                {{
+                  admin()
+                    ? ask
+                      ? 'إرسال طلب التوضيح'
+                      : t.status === 'appealed'
+                        ? 'تسجيل نتيجة الاعتراض'
+                        : 'تسجيل القرار'
+                    : t.canAppeal
+                      ? 'تقديم اعتراض'
+                      : 'إرسال التوضيح'
+                }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    }
+    @if (admin()) {
+      <details class="panel">
+        <summary>سجل الاطلاع · حدّث الشكوى لعرض الأحدث</summary>
+        @for (log of t.audit; track $index) {
+          <p>{{ purposes[log.purpose] }} · {{ log.resource }} · {{ date(log.at) }} · {{ log.actor }}</p>
+        }
+      </details>
+    }
+  }
+</div>

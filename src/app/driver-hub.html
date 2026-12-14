@@ -1,0 +1,221 @@
+<div class="container flow-page driver-page">
+  <wasla-driver-nav />
+  <header class="flow-heading"><p class="flow-kicker">وصلة للسائقين</p><h1 tabindex="-1">{{ title[0] }}</h1><p>{{ !drivers.demo && page==='current' ? 'راجع تفاصيل الطلب المؤكد ووقت الوصول.' : title[1] }}</p></header>
+  @if(!drivers.demo && page!=='profile'){
+    @if(page==='notifications'){<wasla-inbox />}
+    @else if(page==='violations'){<wasla-discipline />}
+    @else if(page==='finance'){<wasla-live-finance mode="driver" />}
+    @else if(['home','available','current','offers','bookings','history'].includes(page)){<wasla-live-driver [page]="page" />}
+    @else{<p class="feedback">القسم ده لسه مش متاح للحسابات الفعلية.</p>}
+  } @else {
+  @if (feedback()) { <p class="feedback detail-feedback" role="status">{{ feedback() }}</p> }
+  @if (drivers.current(); as profile) {
+    @let now = store.now();
+    @let balance = store.driverMoney();
+    @switch (page) {
+      @case ('home') {
+        <div class="driver-grid">
+          <section class="panel flow-stack">
+            <div class="compact-row"><h2>توافري</h2><span class="order-status" role="status" [attr.data-state]="profile.available && balance.debt < config().debtLimit ? 'completed' : 'neutral'">{{ balance.debt >= config().debtLimit ? 'الطلبات الجديدة متوقفة' : profile.available ? 'متاح الآن' : 'غير متاح' }}</span></div>
+            <p>قرية استقبال الطلبات <strong>{{ drivers.village(profile, now) }}</strong>.</p>
+            @if (profile.temporary && profile.temporary.expires > now) {
+              <p class="feedback">الوضع المؤقت لحد {{ date(profile.temporary.expires) }}.</p>
+              <button class="button secondary" type="button" (click)="returnHome()">ارجع للقرية الأساسية</button>
+            }
+            <div class="action-row"><button class="button secondary" type="button" [attr.aria-pressed]="profile.available" (click)="drivers.toggleAvailable()">
+              {{ profile.available ? 'أوقف استقبال طلبات جديدة' : 'فعّل متاح الآن' }}</button></div>
+          </section>
+          <section class="panel flow-stack">
+            <h2>خطوتك الجاية</h2>
+            @if (current(); as order) {
+              <p>طلب <bdi>{{ order.id }}</bdi> · {{ services[order.request.kind].label }}</p>
+              <p><strong>{{ next(order) }}</strong></p>
+              <div><a class="button primary" [routerLink]="['/drive/orders', order.id]">افتح الطلب الجاري</a></div>
+            } @else if (upcoming()[0]; as booking) {
+              <p>أقرب حجز · {{ date(booking.request.scheduledAt) }}</p>
+              <p>{{ services[booking.request.kind].label }} من {{ booking.request.pickup.village }}.</p>
+              <div><a class="button primary" [routerLink]="['/drive/orders', booking.id]">افتح أقرب حجز</a></div>
+            } @else if (balance.debt >= config().debtLimit) {
+              <p>الطلبات الجديدة متوقفة لحد تسوية المديونية.</p>
+              <div><a class="button primary" routerLink="/drive/finance">راجع خيارات التسوية</a></div>
+            } @else {
+              <p>مفيش طلب جاري أو حجز مؤكد. {{ profile.available ? 'راجع الطلبات المناسبة لقريتك.' : 'فعّل التوفر عشان تشوف الطلبات المناسبة.' }}</p>
+              <div><a class="button primary" routerLink="/drive/available">شوف الطلبات المتاحة</a></div>
+            }
+          </section>
+          <section class="panel flow-stack">
+            <h2>المديونية</h2><p class="driver-metric">{{ piasters(balance.debt) }}</p>
+            @if (balance.debt >= config().debtLimit) { <p class="feedback warning">بلغت حد المديونية. الالتزامات الجديدة متوقفة، وتقدر تكمل الحجوزات المؤكدة.</p> }
+            <div><a class="text-link" routerLink="/drive/finance">راجع المالية والتسوية</a></div>
+          </section>
+        </div>
+      }
+      @case ('available') {
+        @if (!profile.available || balance.debt >= config().debtLimit || current()) {
+          <p class="feedback warning detail-feedback">{{ balance.debt >= config().debtLimit
+            ? 'بلغت حد المديونية. كمّل الطلبات المؤكدة أو قدّم طلب تسوية.'
+            : !profile.available ? 'التوفر متوقف. فعّله من لوحة السائق عشان تستقبل الطلبات.' : 'عندك طلب جاري. الحجوزات المتاحة لازم تكون خارج وقته.' }}</p>
+        }
+        <p class="muted detail-feedback">قرية البحث: <strong>{{ drivers.village(profile, now) }}</strong>. العناوين الدقيقة والتواصل تظهر بعد اختيار العميل.</p>
+        <div class="driver-grid">
+          @for (item of store.driverOpportunities(); track item.id) {
+            <article class="panel flow-stack">
+              <div class="compact-row"><h2>{{ services[item.kind].label }} <bdi>#{{ item.id }}</bdi></h2>
+                @if (item.direct) { <span class="order-status" data-state="offer">طلب مباشر</span> }
+              </div>
+              <p>{{ item.pickup }} ← {{ item.destination }}</p>
+              <p class="muted">{{ item.timing === 'scheduled' ? date(item.scheduledAt) : 'فوري' }} · {{ payment[item.payment] }}</p>
+              <p><strong>السعر المقترح {{ money(item.price) }}</strong></p>
+              <div><a class="button secondary" [routerLink]="['/drive/orders', item.id]">راجع الطلب <bdi>#{{ item.id }}</bdi></a></div>
+            </article>
+          } @empty { <p class="panel muted">مفيش طلبات مناسبة دلوقتي. راجع التوفر وقريتك والتزاماتك من لوحة السائق.</p> }
+        </div>
+      }
+      @case ('offers') {
+        <div class="driver-grid">
+          @for (item of store.driverOffers(); track item.ownOffer?.id)  {
+            @if (item.ownOffer; as offer) {
+              <article class="panel flow-stack">
+                <div class="compact-row"><h2>{{ services[item.kind].label }} <bdi>#{{ item.id }}</bdi></h2>
+                  <span class="order-status" [attr.data-state]="item.outcome === 'selected' ? 'completed' : item.outcome === 'waiting' ? 'waiting' : 'neutral'">{{ offerText(item) }}</span></div>
+                <p>{{ money(offer.price) }} · وصول خلال {{ number.format(offer.eta) }} دقيقة</p>
+                <p class="muted">الصلاحية حتى {{ date(offer.expires) }}</p>
+                <div><a class="button secondary" [routerLink]="['/drive/orders', item.id]">افتح تفاصيل العرض</a></div>
+              </article>
+            }
+          } @empty { <p class="panel muted">لسه مفيش عروض منك. افتح طلب متاح وقدّم عرض.</p> }
+        </div>
+      }
+      @case ('current') {
+        @if (current(); as order) {
+          <section class="panel flow-stack narrow-flow"><h2>{{ services[order.request.kind].label }} <bdi>#{{ order.id }}</bdi></h2>
+            <p><strong>{{ next(order) }}</strong></p>
+            <p class="muted">{{ status(order, now).label }}</p>
+            <div><a class="button primary" [routerLink]="['/drive/orders', order.id]">تابع الطلب الجاري</a></div></section>
+        } @else { <p class="panel muted">مفيش طلب جاري. لو عندك حجز مؤكد هتلاقيه في <a class="text-link" routerLink="/drive/bookings">الحجوزات</a>.</p> }
+      }
+      @case ('bookings') {
+        <div class="driver-grid">
+          @for (order of upcoming(); track order.id) {
+            <article class="panel flow-stack">
+              <h2>{{ services[order.request.kind].label }} <bdi>#{{ order.id }}</bdi></h2>
+              <p>{{ date(order.request.scheduledAt) }}</p><p class="muted">{{ order.request.pickup.village }} ← {{ order.request.destination.village }}</p>
+              <div><a class="button secondary" [routerLink]="['/drive/orders', order.id]">تفاصيل الحجز</a></div>
+            </article>
+          } @empty { <p class="panel muted">مفيش حجوزات مؤكدة حاليًا.</p> }
+        </div>
+      }
+      @case ('history') {
+        <div class="driver-grid">
+          @for (order of history(); track order.id) {
+            <article class="panel flow-stack"><h2>{{ services[order.request.kind].label }} <bdi>#{{ order.id }}</bdi></h2>
+              <p>{{ status(order, now).label }} · {{ order.request.destination.village }}</p>
+              @if (order.commissionPostedAt) { <p class="muted">العمولة {{ piasters(order.commissionPiasters ?? 0) }}</p> }
+              <div><a class="button secondary" [routerLink]="['/drive/orders', order.id]">تفاصيل الطلب</a></div>
+            </article>
+          } @empty { <p class="panel muted">الطلبات المكتملة والملغية هتظهر هنا.</p> }
+        </div>
+      }
+      @case ('finance') {
+        <div class="driver-grid driver-metrics">
+          <section class="panel"><h2>المديونية الحالية</h2><p class="driver-metric" data-testid="driver-debt">{{ piasters(balance.debt) }}</p></section>
+          <section class="panel"><h2>العمولات المسجلة</h2><p class="driver-metric">{{ piasters(balance.charged) }}</p></section>
+          <section class="panel"><h2>المبالغ المسددة</h2><p class="driver-metric">{{ piasters(balance.paid) }}</p></section>
+          <section class="panel"><h2>المتبقي لحد الإيقاف</h2><p class="driver-metric">{{ piasters(balance.debt < config().debtLimit ? config().debtLimit - balance.debt : 0) }}</p></section>
+        </div>
+        @if (balance.debt >= config().debtLimit) { <p class="feedback warning demo-hint" role="status">بلغت حد المديونية. الالتزامات الجديدة متوقفة، والحجوزات المؤكدة تقدر تكمّلها.</p> }
+        <div class="flow-layout demo-hint">
+          <div class="flow-stack">
+            <section class="panel flow-stack"><h2>الطلبات المكتملة</h2>
+              <dl class="summary-grid">@for (kind of serviceKinds; track kind) {
+                <div><dt>{{ services[kind].label }}</dt><dd>{{ number.format(count()[kind]) }}</dd></div>
+              }</dl>
+            </section>
+            <section class="panel flow-stack"><h2>سجل الحركات</h2>
+              @for (entry of ledger(); track entry.id) {
+                <article class="compact-record" [attr.data-order]="entry.order">
+                  <div><h3>{{ entry.label }}</h3><p>{{ date(entry.time) }}</p>
+                    @if (entry.order) { <a class="text-link" [routerLink]="['/drive/orders', entry.order]">طلب {{ entry.order }}</a> }
+                  </div>
+                  <strong>{{ entry.amount < 0 ? piasters(-entry.amount) + ' تخفيض' : piasters(entry.amount) }}</strong>
+                </article>
+              } @empty { <p class="muted">مفيش حركات مسجّلة.</p> }
+            </section>
+          </div>
+          <div class="flow-stack">
+            <section class="panel flow-stack"><h2>تسوية المديونية</h2>
+              @if (!pending() && balance.debt > 0) {
+                <form class="form-grid" (ngSubmit)="settle()" ngNativeValidate>
+                  <label class="field">نوع التسوية<select name="settlementType" [(ngModel)]="settlementType"><option value="partial">جزئية</option><option value="full">كاملة</option></select></label>
+                  @if (settlementType === 'partial') { <label class="field">المبلغ بالجنيه<input name="settlementAmount" type="number" min="0.01" step="0.01" required [(ngModel)]="amount"></label> }
+                  @else { <p>المبلغ الكامل {{ piasters(balance.debt) }}.</p> }
+                  <label class="check-field"><input type="checkbox" name="evidence" [(ngModel)]="evidence"> أرفق إثبات الدفع التجريبي</label>
+                  <button class="button primary" type="submit">قدّم طلب التسوية</button>
+                </form>
+              } @else { <p class="muted">{{ pending() ? 'عندك طلب تسوية قيد المراجعة. المبلغ لسه على حسابك.' : 'مفيش مديونية للتسوية.' }}</p> }
+              @for (entry of drivers.settlements(); track entry.id) {
+                <article class="compact-record"><div><h3>{{ entry.type === 'full' ? 'تسوية كاملة' : 'تسوية جزئية' }} <bdi>{{ entry.id }}</bdi></h3>
+                    <p>المبلغ {{ piasters(entry.amount) }} · {{ date(entry.time) }}</p>
+                    @if (entry.reason) { <p>قرار الإدارة: {{ entry.reason }}.</p> }
+                    @if (entry.balanceAfter !== undefined) { <p>الدين بعد القرار {{ piasters(entry.balanceAfter) }}.</p> }
+                  </div>
+                  <span class="order-status" [attr.data-state]="entry.status === 'approved' ? 'completed' : 'neutral'">{{ entry.status === 'pending' ? 'قيد المراجعة' : entry.status === 'approved' ? 'مقبولة' : 'مرفوضة' }}</span>
+                </article>
+              }
+            </section>
+
+          </div>
+        </div>
+      }
+      @case ('profile') {
+        @if (!drivers.demo) { <a class="button secondary" routerLink="/verification">الهوية ورخصة القيادة</a> }
+        <div class="driver-grid">
+          <section class="panel flow-stack"><h2>{{ profile.name }}</h2>
+            <dl class="summary-grid"><div><dt>القرية الأساسية</dt><dd>{{ profile.village }}</dd></div><div><dt>المركبة</dt><dd>{{ profile.vehicle }}</dd></div>
+              <div><dt>الخدمات</dt><dd>@for (kind of profile.services; track kind) { <span class="driver-tag">{{ services[kind].label }}</span> }</dd></div>
+              <div><dt>طرق الدفع</dt><dd>@for (kind of profile.payments; track kind) { <span class="driver-tag">{{ payment[kind] }}</span> }</dd></div></dl>
+            <div><a class="button secondary" routerLink="/drive/join">إدارة بيانات السائق</a></div>
+          </section>
+          <section class="panel flow-stack"><h2>التقييمات وشارات الثقة</h2><div class="action-row">
+            <span class="order-status" [attr.data-state]="profile.status === 'approved' ? 'completed' : 'neutral'">{{ profile.status === 'approved' ? (drivers.demo?platform.content().driverBadge:'القيادة معتمدة') : 'القيادة موقوفة' }}</span>
+            @if (drivers.demo && profile.document) { <span class="order-status" data-state="completed">{{ platform.content().documentsBadge }}</span> }</div>
+            @if (!drivers.demo) { <wasla-driver-rating /> } @else if (rating(); as ratingData) {
+              @if (ratingData.value >= platform.content().minRating) { <span class="order-status" data-state="completed">{{ platform.content().ratingBadge }}</span> }
+              <p>متوسط {{ number.format(ratingData.value) }} من ٥ · {{ number.format(ratingData.count) }} تقييم.</p>
+              @for (order of history(); track order.id) { @if (order.rating) { <p>طلب <bdi>#{{ order.id }}</bdi> · {{ number.format(order.rating) }} من ٥</p> } }
+            } @else { <p class="muted">تقييمات العميل هتظهر بعد إتمام الطلب وتقييم الخدمة.</p> }
+          </section>
+        </div>
+      }
+      @case ('notifications') {
+        <section class="panel flow-stack narrow-flow">
+          @if (store.driverNotices().length) { <div><button type="button" class="button secondary" (click)="store.markDriverRead()">علّم الكل مقروء</button></div> }
+          @for (item of store.driverNotices(); track item.id) {
+            <article class="compact-record"><div><h2 class="small-heading">{{ item.text }}</h2><p>{{ date(item.time) }} · {{ item.read ? 'مقروء' : 'جديد' }}</p></div>
+              <a class="text-link" [routerLink]="item.link?.split('#')?.[0] ?? '/drive/orders/' + item.order" [fragment]="item.link?.split('#')?.[1]" (click)="store.markDriverRead(item.id)">افتح التحديث</a>
+            </article>
+          } @empty { <p class="muted">لسه مفيش إشعارات.</p> }
+        </section>
+      }
+      @case ('violations') {
+        <div class="flow-layout">
+          <section class="panel flow-stack">
+            @for (item of drivers.violations(); track item.id) {
+              <h2>{{ item.title }}</h2><p><bdi>{{ item.id }}</bdi> · {{ date(item.time) }}</p>
+              @if (item.order) { <a class="text-link" [routerLink]="['/drive/orders', item.order]">افتح الطلب المرتبط</a> }
+              @if (item.appeal; as appealData) {
+                <p class="feedback">الاعتراض {{ appealData.state === 'pending' ? 'قيد المراجعة' : appealData.state === 'accepted' ? 'مقبول' : 'مرفوض' }} · {{ appealData.text }}</p>
+                @if (appealData.reason) { <p>قرار الإدارة: {{ appealData.reason }}</p> }
+              } @else { <form class="form-grid" (ngSubmit)="appeal(item.id)" ngNativeValidate>
+                <label class="field">سبب الاعتراض<textarea name="appeal" rows="3" [(ngModel)]="appealText" required maxlength="500"></textarea></label>
+                <div><button type="submit" class="button primary">قدّم اعتراض</button></div>
+              </form> }
+            } @empty { <p class="muted">مفيش مخالفات مسجّلة.</p> }
+          </section>
+          <aside class="panel flow-stack"><h2>مراجعة الاعتراض</h2><p>قرار الإدارة هيظهر بجوار الاعتراض بعد المراجعة.</p></aside>
+        </div>
+      }
+    }
+  }
+  }
+</div>

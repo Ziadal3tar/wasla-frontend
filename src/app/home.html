@@ -1,0 +1,57 @@
+<div class="container home-page">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="hero-label"><svg [lucideIcon]="mapPin" [size]="17" aria-hidden="true" /> خدمات داخل مدينتك</p>
+      <h1 id="hero-title" tabindex="-1">مشاويرك وتوصيلك<br><span>في وصلة واحدة.</span></h1>
+      <p class="hero-intro">اطلب مشوار، ابعت طرد، أو خلّي وصلة تشتري وتوصّل لك. اختار الخدمة اللي محتاجها وتابع طلبك خطوة بخطوة.</p>
+      <div class="hero-actions">
+        <a class="button primary" routerLink="/" fragment="services">اختار خدمة</a>
+        <a class="button secondary" routerLink="/orders">
+          <svg [lucideIcon]="clipboard" [size]="19" aria-hidden="true" /> شوف طلباتي
+        </a>
+      </div>
+    </div>
+    <figure class="hero-media">
+      <img src="courier.webp" alt="سواق وصلة ماسك طرد بجانب سكوتر" width="1200" height="800" fetchpriority="high">
+      <figcaption class="hero-update">
+        <span class="icon-tile"><svg [lucideIcon]="packageIcon" [size]="22" aria-hidden="true" /></span>
+        <div><strong>توصيل طرد</strong><span>في الطريق للتسليم</span></div>
+      </figcaption>
+    </figure>
+  </section>
+  <section class="services-section" id="services" tabindex="-1" aria-labelledby="services-title">
+    <h2 id="services-title">محتاج إيه النهارده؟</h2>
+    @if(platform.loadError()){
+      <p class="feedback warning" role="alert">{{platform.loadError()}}</p>
+      <button class="button secondary" (click)="platform.refresh()">إعادة تحميل الخدمات</button>
+    }@else{
+    <ul class="service-grid">
+      @for (kind of options(); track kind) {
+        <li>
+          <a class="service-card" [routerLink]="['/request', kind]"
+             [attr.aria-labelledby]="'service-' + kind" [attr.aria-describedby]="'description-' + kind">
+            <span class="icon-tile"><svg [lucideIcon]="services[kind].icon" [size]="25" aria-hidden="true" /></span>
+            <span class="service-card-title" [id]="'service-' + kind">{{ services[kind].label }}</span>
+            <span class="service-description" [id]="'description-' + kind">{{ services[kind].description }}</span>
+            <span class="service-action">ابدأ الطلب</span>
+          </a>
+        </li>
+      } @empty { <li class="panel">الخدمات متوقفة مؤقتًا للطلبات الجديدة.</li> }
+    </ul>}
+  </section>
+  <section class="steps-section" aria-labelledby="steps-title">
+    <h2 id="steps-title">إزاي بتشتغل؟</h2>
+    <ol class="steps-grid">
+      @for (step of steps; track step.title; let index = $index) {
+        <li>
+          <span class="step-marker">
+            <svg [lucideIcon]="step.icon" [size]="24" aria-hidden="true" />
+            <span class="step-number" aria-hidden="true">{{ ['١', '٢', '٣'][index] }}</span>
+          </span>
+          <div><h3>{{ step.title }}</h3><p>{{ step.text }} @if (step.link) { <a class="text-link" routerLink="/orders">{{ step.link }}</a>. }</p></div>
+        </li>
+      }
+    </ol>
+  </section>
+</div>
+

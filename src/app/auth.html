@@ -1,0 +1,67 @@
+<div class="container flow-page auth-page">
+  @if(auth.portfolio()&&mode==='login'){
+    <section class="tour-intro" aria-labelledby="try">
+      <h1 id="try">جرّب منصة وصلة</h1>
+      <p>استكشف جميع مميزات المنصة باستخدام أحد الحسابات التجريبية دون الحاجة إلى إنشاء حساب جديد.</p>
+      <div class="tour-grid">
+        @for(v of auth.tour().visitors;track v.role;let i=$index){
+          <article class="panel" [id]="v.role">
+            <h2><svg [lucideIcon]="roles[i].icon" [size]="24" aria-hidden="true"/> {{roles[i].name}}</h2>
+            <p>{{roles[i].description}}</p>
+            <dl><dt>الموبايل</dt><dd dir="ltr">{{v.phone}}</dd><dt>كلمة المرور</dt><dd dir="ltr">{{v.password}}</dd></dl>
+            <button type="button" class="text-link" (click)="copy(v.phone,v.password)">{{copied()===v.phone?'تم النسخ ✓':'نسخ البيانات'}}</button>
+            <button type="button" class="button primary" [attr.data-role]="v.role" [disabled]="busy()" (click)="enter(v.phone,v.password)">{{pending()===v.phone?'جارٍ الدخول…':'دخول مباشر • '+roles[i].name}}</button>
+          </article>
+        }
+      </div>
+      @if(error()){<p class="field-error" role="alert">{{error()}}</p>}
+      <p class="muted">جولتك خاصة بهذا المتصفح لمدة ساعة. بدّل الحساب لمتابعة نفس الطلب. تُستبدل التفاصيل الشخصية بنصوص تجريبية.</p>
+    </section>
+  }
+  <div class="auth-layout">
+    <section class="panel auth-panel" aria-labelledby="auth-title">
+      <h1 id="auth-title" tabindex="-1">{{ title }}</h1>
+      <p class="muted">استخدم رقم موبايل مصري. خدمات الطلبات ما زالت تجريبية.</p>
+      @if (recovered()) {
+        <p class="feedback" role="status">كلمة المرور اتغيّرت. ادخل بالكلمة الجديدة.</p>
+        <a class="button primary" routerLink="/login" [queryParams]="{ next }">تسجيل الدخول</a>
+      } @else {
+        <form class="form-grid" (ngSubmit)="submit()" ngNativeValidate>
+          @if (mode === 'register') {
+            <label class="field">الاسم (اختياري)<input name="name" [(ngModel)]="name" autocomplete="name" maxlength="70"></label>
+          }
+          <label class="field">رقم الموبايل<input name="phone" [(ngModel)]="phone" type="tel" inputmode="tel" dir="ltr"
+            autocomplete="tel-national" required maxlength="20" placeholder="01XXXXXXXXX"></label>
+          @if (mode === 'recover') {
+            <label class="field">كود الاسترداد<input name="code" [(ngModel)]="code" required maxlength="64" dir="ltr" autocomplete="off" spellcheck="false"></label>
+            <p class="muted">استخدم الكود اللي حفظته عند إنشاء الحساب أو من صفحة حسابي. بعد التغيير هتخرج من كل الأجهزة. لو لسه فاكر كلمة المرور، تقدر تصدر كود جديد من حسابي.</p>
+          }
+          <label class="field">{{ mode === 'recover' ? 'كلمة المرور الجديدة' : 'كلمة المرور' }}
+              <input name="password" type="password" [(ngModel)]="password" required minlength="8" maxlength="120"
+                [autocomplete]="mode === 'login' ? 'current-password' : 'new-password'">
+            </label>
+          @if(mode==='login'&&!auth.portfolio()){<details><summary>التحقق بخطوتين للإدارة</summary><label class="field">رمز تطبيق المصادقة<input name="factor" [(ngModel)]="factor" autocomplete="one-time-code" maxlength="6" inputmode="numeric"></label></details>}
+          @if (error()) { <p class="field-error" role="alert">{{ error() }}</p> }
+          <button class="button primary" type="submit" [disabled]="busy()">{{ busy() ? 'جاري الحفظ…' :
+            mode === 'login' ? 'تسجيل الدخول' : mode === 'register' ? 'إنشاء الحساب' : 'حفظ كلمة المرور' }}</button>
+        </form>
+      }
+      @if (mode === 'login'&&!auth.portfolio()) {
+        <div class="auth-links">
+          <a class="text-link" routerLink="/recover" [queryParams]="{ next }">نسيت كلمة المرور؟</a>
+          <a class="text-link" routerLink="/register" [queryParams]="{ next }">إنشاء حساب</a>
+        </div>
+        @if (dev) { <a class="button secondary demo-login" routerLink="/demo">سيناريو المعاينة</a> }
+      } @else if (mode!=='login'&&!recovered()) {
+        <div class="auth-links"><a class="text-link" routerLink="/login" [queryParams]="{ next }">ارجع لتسجيل الدخول</a></div>
+      }
+    </section>
+    <aside class="auth-side">
+      <img src="wasla.svg" width="48" height="48" alt="">
+      <h2>طلباتك معاك.</h2>
+      <p>من حسابك تقدر تكمّل الطلب، تراجع عروض السواقين وتتابع كل خطوة.</p>
+      <a class="text-link" routerLink="/" fragment="services">تصفّح الخدمات</a>
+    </aside>
+  </div>
+</div>
+

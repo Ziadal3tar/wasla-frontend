@@ -1,0 +1,95 @@
+<section class="panel flow-stack detail-feedback" aria-label="محادثة الطلب">
+  <div class="compact-row">
+    <h2>
+      <bdi>#{{ orderId() }}</bdi> · {{ driver() ? 'محادثة العميل' : 'محادثة السائق' }}
+    </h2>
+    <button class="button secondary" (click)="sync()">تحديث المحادثة</button>
+  </div>
+  <p class="muted" role="status">
+    {{ live.watching() ? 'متصل بالمحادثة' : 'التحديث اللحظي متوقف. هنسترجع الرسائل عند رجوع الاتصال.' }}
+  </p>
+  @if (error()) {
+    <p class="field-error" role="alert">{{ error() }}</p>
+  }
+  @if (older()) {
+    <button class="text-link" (click)="sync(true)">رسائل أقدم</button>
+  }
+  <ul #list (scroll)="rememberPosition(list)" class="chat-list" aria-live="polite">
+    @for (entry of rows(); track entry.id) {
+      <li [class.from-customer]="entry.mine" [attr.data-message]="entry.id">
+        <strong>{{ entry.mine ? 'أنت' : driver() ? 'العميل' : 'السائق' }}</strong>
+        @if (entry.text) {
+          <p dir="auto">{{ entry.text }}</p>
+        }
+        @if (entry.attachment; as kind) {
+          <a [href]="'/api/' + path() + '/' + entry.id + '/image'" target="_blank" rel="noopener">
+            <span class="text-link">{{ kind === 'invoice' ? 'صورة فاتورة' : 'صورة منتج' }}</span>
+            <img
+              (load)="follow()"
+              [src]="'/api/' + path() + '/' + entry.id + '/image'"
+              [alt]="kind === 'invoice' ? 'صورة فاتورة' : 'صورة منتج'"
+            />
+          </a>
+        }
+        <small>{{ date(entry.createdAt) }} {{ entry.mine ? '· تم الإرسال' : '' }}</small>
+      </li>
+    } @empty {
+      <li>لسه مفيش رسائل.</li>
+    }
+  </ul>
+  @if (shopping()) {
+    <p class="muted">
+      الموافقة في المحادثة والصور لا تغيّر الاتفاق أو تثبت الدفع. استخدم أزرار التعديل في الطلب.
+    </p>
+  }
+  @if ((open() && !closed()) || retry) {
+    <form class="flow-stack" (ngSubmit)="send(upload)">
+      @if(auth.portfolio()){
+        <label class="field">رسالة تجريبية<select name="quick" [(ngModel)]="draft"><option value="">اختر رسالة</option>@for(text of auth.tour().phrases;track text){<option>{{text}}</option>}</select></label>
+      }@else{
+      <label class="field"
+        >رسالتك<input name="message" [disabled]="sending() || !!retry" maxlength="1000" [(ngModel)]="draft"
+      /></label>
+      }
+      <div [hidden]="!shopping()||auth.portfolio()">
+        @if (driver()) {
+          <label class="field"
+            >نوع الصورة<select name="attachment" [disabled]="sending() || !!retry" [(ngModel)]="kind">
+              <option value="product">منتج</option>
+              <option value="invoice">فاتورة</option>
+            </select></label
+          >
+        }
+        <label class="field"
+          >{{ driver() ? 'صورة' : 'صورة منتج' }} اختيارية · JPEG أو PNG حتى ٢ ميجابايت
+          <input
+            #upload
+            type="file"
+            accept="image/jpeg,image/png"
+            [disabled]="sending() || !!retry"
+            (change)="choose(upload)"
+          />
+        </label>
+      </div>
+      @if (failed()) {
+        <p class="field-error" role="alert">تعذّر الإرسال. {{ failed() }}</p>
+      }
+      <div class="action-row">
+        <button
+          class="button primary"
+          type="submit"
+          [disabled]="sending() || (!draft.trim() && !file && !retry)"
+        >
+          {{ sending() ? 'جارٍ الإرسال' : retry ? 'إعادة إرسال نفس الرسالة' : 'أرسل الرسالة' }}
+        </button>
+        @if (file || retry) {
+          <button type="button" class="button secondary" [disabled]="sending()" (click)="discard(upload)">
+            {{ retry ? 'إلغاء المحاولة' : 'إزالة الصورة' }}
+          </button>
+        }
+      </div>
+    </form>
+  } @else if (closed() || rows().length) {
+    <p class="muted">انتهى الطلب. المحادثة للقراءة فقط.</p>
+  }
+</section>

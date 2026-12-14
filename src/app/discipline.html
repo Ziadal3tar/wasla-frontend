@@ -1,0 +1,353 @@
+<div class="flow-stack">
+  @if (admin()) {
+    <header class="flow-heading">
+      <h1 tabindex="-1">المخالفات والاعتراضات</h1>
+      <p>مراجعات السلامة أولًا ثم الاعتراضات المعلّقة. البلاغ وحده لا يثبت مخالفة.</p>
+    </header>
+  }
+  @if (error()) {
+    <p class="feedback warning" role="alert">{{ error() }}</p>
+  }
+  @if (ok()) {
+    <p class="feedback" role="status">{{ ok() }}</p>
+  }
+  @if (busy()) {
+    <p role="status">جاري التحديث…</p>
+  }
+  @if (admin() && rules(); as p) {
+    @if (recordId()) {
+      <a class="text-link" routerLink="/admin/appeals">كل القرارات</a>
+    } @else {
+      <details class="panel">
+        <summary>سياسة العقوبات التجريبية · إصدار {{ p.version }}</summary>
+        @if (draft; as d) {
+          <form (ngSubmit)="update('admin/discipline', d)" ngNativeValidate>
+            <fieldset class="flow-stack" [disabled]="busy()">
+              <p>
+                نحسب الوقائع المثبتة لكل حساب ونطاق داخل فترة التكرار. يبدأ التدرّج بالتنبيه. يشترط أن يكون حد
+                الإيقاف أكبر من حد التحذير.
+              </p>
+              <div class="fields">
+                <label class="field"
+                  >التحذير من المخالفة رقم<input
+                    type="number"
+                    required
+                    min="1"
+                    max="99"
+                    name="warningAt"
+                    [(ngModel)]="d.warningAt"
+                /></label>
+                <label class="field"
+                  >الإيقاف من المخالفة رقم<input
+                    type="number"
+                    required
+                    [min]="d.warningAt + 1"
+                    max="100"
+                    name="stopAt"
+                    [(ngModel)]="d.stopAt"
+                /></label>
+                <label class="field"
+                  >مدة الإيقاف بالساعات<input
+                    type="number"
+                    required
+                    min="1"
+                    max="8760"
+                    name="stopHours"
+                    [(ngModel)]="d.stopHours"
+                /></label>
+                <label class="field"
+                  >فترة التكرار بالأيام<input
+                    type="number"
+                    required
+                    min="1"
+                    max="3650"
+                    name="windowDays"
+                    [(ngModel)]="d.windowDays"
+                /></label>
+                <label class="field"
+                  >مهلة الاعتراض بالساعات للشكاوى والمخالفات<input
+                    type="number"
+                    required
+                    min="1"
+                    max="720"
+                    name="appealHours"
+                    [(ngModel)]="d.appealHours"
+                /></label>
+              </div>
+              <label class="field"
+                >سبب التغيير<input
+                  name="policyReason"
+                  required
+                  minlength="3"
+                  maxlength="500"
+                  [(ngModel)]="d.reason"
+              /></label>
+              <div><button class="button primary">حفظ السياسة للقرارات الجديدة</button></div>
+            </fieldset>
+          </form>
+        }
+      </details>
+      <details class="panel" [open]="!!order || !!target">
+        <summary>مراجعة واقعة وتسجيل قرار</summary>
+        <form (ngSubmit)="submit()" ngNativeValidate>
+          <fieldset class="flow-stack" [disabled]="busy()">
+            @if (target) {
+              <p>
+                واقعة مستقلة للحساب <bdi>{{ target }}</bdi>
+              </p>
+              <label class="field"
+                >مرجع الواقعة الخارجي الثابت<input
+                  name="externalRef"
+                  required
+                  pattern="[A-Za-z0-9_\-]{3,64}"
+                  [(ngModel)]="reference"
+              /></label>
+            } @else {
+              <label class="field"
+                >رقم الطلب<input
+                  type="number"
+                  min="1"
+                  name="findingOrder"
+                  required
+                  [readonly]="!!ticket"
+                  [(ngModel)]="order"
+              /></label>
+              @if (order) {
+                <a class="text-link" [routerLink]="['/admin/orders', order]" target="_blank" rel="noopener"
+                  >راجع وقائع التنفيذ للطلب #{{ order }}</a
+                >
+              }
+              @if (ticket) {
+                <a class="text-link" [routerLink]="['/admin/tickets', ticket]"
+                  >شكوى #{{ ticket }} · قرار #{{ decision }}</a
+                >
+              }
+            }
+            <div class="fields">
+              <label class="field"
+                >الطرف ونطاق القرار<select name="findingScope" [(ngModel)]="scope">
+                  <option value="driver">السائق · التزامات قيادة جديدة</option>
+                  <option value="orders">العميل · إنشاء طلبات جديدة</option>
+                </select></label
+              >
+              <label class="field"
+                >نوع الواقعة<select name="category" [(ngModel)]="category">
+                  <option value="conduct">سلوك</option>
+                  <option value="delay">تأخير</option>
+                  <option value="payment">التزام مالي</option>
+                  <option value="cancellation">إلغاء</option>
+                  <option value="safety">سلامة جسيمة</option>
+                </select></label
+              >
+              <label class="field"
+                >النتيجة<select name="outcome" [(ngModel)]="outcome">
+                  <option value="unproven">لم تثبت المخالفة</option>
+                  <option value="excused">ظرف مقبول</option>
+                  <option value="proven">مخالفة مثبتة</option>
+                </select></label
+              >
+            </div>
+            <label class="field"
+              >وقائع ومرجع الدليل للمراجعين فقط<textarea
+                name="evidence"
+                required
+                minlength="3"
+                maxlength="500"
+                [(ngModel)]="evidence"
+              ></textarea>
+            </label>
+            <label class="field"
+              >السبب الظاهر لصاحب القرار دون بيانات خاصة<textarea
+                name="findingReason"
+                required
+                minlength="3"
+                maxlength="500"
+                [(ngModel)]="reason"
+              ></textarea>
+            </label>
+            @if (outcome === 'proven') {
+              <p>
+                السياسة {{ p.version }} · تحذير من {{ p.warningAt }} وإيقاف {{ p.stopHours }} ساعة من
+                {{ p.stopAt }} خلال {{ p.windowDays }} يومًا.
+              </p>
+              @if (category === 'safety') {
+                <label class="check-field"
+                  ><input type="checkbox" name="permanent" [(ngModel)]="permanent" />أقرّ بإيقاف دائم لهذا
+                  النطاق بسبب مخالفة جسيمة</label
+                >
+                @if (!target) {
+                  <label class="check-field"
+                    ><input type="checkbox" name="pause" [(ngModel)]="pause" />تعليق تقدّم هذا الطلب الجاري حتى
+                    مراجعة السلامة، مع بقاء العهدة</label
+                  >
+                }
+              }
+            }
+            <div><button class="button primary">تسجيل قرار الواقعة</button></div>
+          </fieldset>
+        </form>
+      </details>
+    }
+  }
+  @if (!admin() && selected()) {
+    <a class="text-link" routerLink=".">كل قرارات الحساب</a>
+  }
+  <div class="compact-row">
+    <h2>سجل القرارات</h2>
+    <button class="button secondary" [disabled]="busy()" (click)="update()">تحديث السجل</button>
+  </div>
+  @if (!admin()) {
+    <p class="muted">
+      توقيت مصر. الاعتراض متاح مرة لكل قرار مثبت. إيقاف القيادة يخص الالتزامات الجديدة ويظل حساب العميل متاحًا.
+      المديونية وأي إيقاف مستقل لهما مراجعة منفصلة.
+    </p>
+  }
+  @for (v of shown(); track v.id) {
+    <article class="panel flow-stack" [attr.data-violation]="v.id" [attr.data-active]="v.active">
+      <div class="compact-row">
+        <h3>
+          قرار #{{ v.id }} · {{ categories[v.category] }} ·
+          {{ v.scope === 'driver' ? 'القيادة' : 'إنشاء الطلبات' }}
+        </h3>
+        <strong>{{ outcomes[v.outcome] }}</strong>
+      </div>
+      @if (v.orderId) {
+        <p>طلب #{{ v.orderId }}</p>
+      }
+      <p>{{ v.reason }}</p>
+      <p>
+        القرار الأصلي · {{ sanctions[v.sanction] }} · {{ date(v.startsAt) }}
+        @if (v.endsAt) {
+          حتى {{ date(v.endsAt) }}
+        }
+      </p>
+      @if (v.active) {
+        <strong class="feedback warning"
+          >الإيقاف سارٍ ·
+          {{
+            v.scope === 'driver'
+              ? 'استقبال طلبات جديدة وتقديم العروض والتخصيص متوقف'
+              : 'إنشاء طلبات جديدة متوقف'
+          }}</strong
+        >
+      } @else if (v.endsAt && v.review !== 'lift' && v.review !== 'warn') {
+        <p>انتهت مدة الإيقاف</p>
+      }
+      @if (v.paused) {
+        <p class="feedback warning">تقدّم الطلب معلّق لمراجعة السلامة. العهدة تظل قائمة.</p>
+      }
+      @if (admin()) {
+        <details>
+          <summary>الوقائع والقاعدة المطبّقة · {{ v.name }}</summary>
+          <p>{{ v.evidence }} · {{ v.reference }}</p>
+          @if (v.facts; as f) {
+            @if (v.orderId) {
+              <p>
+                حالة التنفيذ وقت القرار {{ phases[f.phase] }} · إجراء {{ f.version }} · العهدة
+                {{ f.custody ? custody[f.custody] : 'لا توجد' }}
+              </p>
+              @if (f.expected) {
+                <p>
+                  الوصول المتوقع {{ date(f.expected) }} · الإقرار
+                  {{ f.arrived ? date(f.arrived) : 'لم يُسجّل' }}
+                </p>
+              }
+            }
+          }
+          @if (v.policy; as rule) {
+            <p>
+              سياسة {{ v.policyVersion }} · التكرار {{ v.occurrence }} خلال {{ rule.windowDays }} يومًا · تحذير
+              من {{ rule.warningAt }} وإيقاف من {{ rule.stopAt }} لمدة {{ rule.stopHours }} ساعة
+            </p>
+          }
+          <small
+            >المسؤول <bdi>{{ v.actor }}</bdi></small
+          >
+          @if (v.reviewer) {
+            <small
+              >مراجع الاعتراض <bdi>{{ v.reviewer }}</bdi></small
+            >
+          }
+          @if (v.clearance) {
+            <p>رفع تعليق السلامة · {{ v.clearance }} · {{ date(v.clearedAt!) }}</p>
+            <small
+              >المراجع <bdi>{{ v.safetyReviewer }}</bdi></small
+            >
+          }
+        </details>
+        <div class="action-row">
+          @if (v.orderId) {
+            <a class="text-link" [routerLink]="['/admin/orders', v.orderId]">مراجعة الطلب</a>
+          }
+          @if (v.ticketId) {
+            <a class="text-link" [routerLink]="['/admin/tickets', v.ticketId]"
+              >الشكوى #{{ v.ticketId }} · قرار #{{ v.decisionId }}</a
+            >
+          }
+          @if (!recordId()) {
+            <a class="text-link" [routerLink]="['/admin/appeals', v.id]">تفاصيل القرار</a>
+          }
+        </div>
+        @if (v.paused) {
+          <label class="field"
+            >سبب السماح بمتابعة التنفيذ<input maxlength="500" [(ngModel)]="clearance[v.id]"
+          /></label>
+          <button
+            class="button secondary"
+            [disabled]="busy() || !clearance[v.id] || clearance[v.id].trim().length < 3"
+            (click)="update('admin/violations/' + v.id + '/clear', { reason: clearance[v.id] })"
+          >
+            رفع تعليق السلامة دون إنهاء العهدة
+          </button>
+        }
+      }
+      @if (v.appeal) {
+        <p>الاعتراض · {{ date(v.appealedAt!) }} · {{ v.appeal }}</p>
+        @if (v.review) {
+          <strong>{{ results[v.review] }}</strong>
+          <p>{{ v.result }} · {{ date(v.reviewedAt!) }}</p>
+        } @else {
+          <p>اعتراض قيد المراجعة</p>
+        }
+      } @else if (v.outcome === 'proven') {
+        <p>{{ v.canAppeal ? 'الاعتراض متاح حتى' : 'انتهت مهلة الاعتراض' }} {{ date(v.appealUntil) }}</p>
+      }
+      @if (admin() ? v.appeal && !v.review : v.canAppeal) {
+        <form (ngSubmit)="review(v)" ngNativeValidate>
+          <fieldset class="flow-stack" [disabled]="busy()">
+            @if (admin()) {
+              <label class="field"
+                >نتيجة الاعتراض<select name="review" required [(ngModel)]="choice[v.id]">
+                  <option value="lift">قبول الاعتراض ورفع هذه العقوبة</option>
+                  @if (v.sanction === 'temporary' || v.sanction === 'permanent') {
+                    <option value="warn">التخفيف إلى تحذير</option>
+                  }
+                  <option value="uphold">تأييد العقوبة</option>
+                </select></label
+              >
+            }
+            <label class="field"
+              >{{ admin() ? 'الرد المسبب لصاحب القرار' : 'سبب الاعتراض'
+              }}<textarea
+                name="reviewReason"
+                required
+                minlength="3"
+                maxlength="500"
+                [(ngModel)]="reply[v.id]"
+              ></textarea>
+            </label>
+            <div>
+              <button class="button primary">
+                {{ admin() ? 'اعتماد نتيجة الاعتراض' : 'إرسال الاعتراض' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      }
+    </article>
+  } @empty {
+    @if (!busy() && !error()) {
+      <p class="panel">لا توجد قرارات هنا.</p>
+    }
+  }
+</div>

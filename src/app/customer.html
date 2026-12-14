@@ -1,0 +1,184 @@
+<div class="container flow-page">
+  @if (driverMode) { <wasla-driver-nav /> }
+  @else if (mode !== 'account') { <a class="back-link text-link" routerLink="/account">حسابي</a> }
+  <header class="flow-heading"><h1 tabindex="-1">{{ driverMode ? 'دعم السائق' : title[0] }}</h1><p>{{ title[1] }}</p></header>
+  @if (feedback()) { <p class="feedback detail-feedback" role="status">{{ feedback() }}</p> }
+
+  @switch (mode) {
+    @case ('violations') { @if(!auth.demo){<wasla-discipline />} @else {<p>هذه الصفحة للحسابات الفعلية فقط.</p>} }
+    @case ('account') {
+      <div class="account-layout">
+        <section class="panel flow-stack" aria-labelledby="profile-title">
+          <h2 id="profile-title">بيانات الملف الشخصي</h2>
+          <form class="form-grid" (ngSubmit)="saveName()" ngNativeValidate>
+            <label class="field">الاسم<input name="name" [(ngModel)]="name" required maxlength="70"></label>
+            <label class="field">رقم الموبايل<input dir="ltr" readonly [value]="auth.current()?.phone"></label>
+            <button class="button primary" type="submit" [disabled]="saving()">احفظ البيانات</button>
+          </form>
+          @if (auth.remote(); as member) {
+            <a class="text-link" routerLink="/violations">المخالفات والاعتراضات</a>
+            <p>رقم الموبايل {{ member.phoneVerified ? 'موثّق' : 'غير موثّق' }}</p>
+            <details>
+              <summary class="text-link">إنشاء أو تغيير كود الاسترداد</summary>
+              <form class="form-grid" (ngSubmit)="issueRecovery()" ngNativeValidate>
+                <p>الكود الجديد هيلغي أي كود سابق.</p>
+                <label class="field">كلمة المرور الحالية<input type="password" name="currentPassword" autocomplete="current-password" required maxlength="120" [(ngModel)]="recoveryPassword"></label>
+                <button type="submit" class="button secondary" [disabled]="saving()">إصدار كود جديد</button>
+              </form>
+            </details>
+          }
+          @if (driverStore.approved()) {
+            <a class="button primary" routerLink="/drive">بدّل لوضع السائق</a>
+            <a class="text-link" routerLink="/drive/join">حالة الانضمام وبيانات السائق</a>
+          } @else {
+            <a class="button secondary" routerLink="/drive/join">اشتغل سائق مع وصلة</a>
+          }
+          <button class="button secondary" type="button" (click)="auth.logout()">تسجيل الخروج</button>
+        </section>
+        @if(!auth.demo){<wasla-devices/>}
+        <nav class="account-links" aria-label="صفحات حسابي">
+          @for (link of links; track link.path) {
+            <a class="account-link" [routerLink]="link.path">
+              <span class="icon-tile"><svg [lucideIcon]="link.icon" [size]="22" aria-hidden="true" /></span>
+              <span><strong>{{ link.title }}</strong><small>{{ link.text }}</small></span>
+            </a>
+          }
+        </nav>
+      </div>
+    }
+
+    @case ('addresses') {
+      <div class="flow-layout">
+        <section class="panel flow-stack" aria-labelledby="saved-title">
+          <h2 id="saved-title">عناويني</h2>
+          @if(customer.addressError()){<p role="alert">{{customer.addressError()}}</p><button class="button secondary" (click)="customer.loadAddresses()">إعادة تحميل العناوين</button>}
+          @if(platform.loadError()){<p role="alert">{{platform.loadError()}}</p>}
+          @for (item of customer.addresses(); track item.id) {
+            <article class="compact-record">
+              <div><h3>{{ item.label }}</h3><p>{{ address(item) }}</p>
+              @if(!auth.demo&&!platform.villageEnabled(item.village)){<p class="feedback warning">القرية موقوفة. العنوان محفوظ، اختار قرية متاحة عند الطلب.</p>}</div>
+              <div class="action-row">
+                <button class="button secondary" type="button" (click)="editAddress(item)">عدّل</button>
+                <button class="button secondary" type="button" (click)="removeAddress(item.id)">احذف</button>
+              </div>
+            </article>
+          } @empty { @if(!customer.addressError()){<p class="muted">لسه مفيش عناوين محفوظة. أضف أول عنوان من النموذج.</p>} }
+        </section>
+        <section class="panel flow-stack" aria-labelledby="address-form-title">
+          <h2 id="address-form-title">{{ editing() ? 'تعديل العنوان' : 'أضف عنوان' }}</h2>
+          <form class="form-grid" (ngSubmit)="saveAddress()" ngNativeValidate>
+            <label class="field">اسم العنوان<input id="address-name" name="label" [(ngModel)]="label" required maxlength="50" placeholder="مثال: البيت"></label>
+            <datalist id="address-villages">@for(v of platform.villages();track v.id){<option [value]="v.name">{{v.area}}</option>}</datalist>
+            <label class="field">القرية أو المنطقة<input list="address-villages" name="village" [(ngModel)]="village" required maxlength="75"></label>
+            @if(!auth.demo){
+              <label class="field">العنوان التفصيلي<input name="street" [(ngModel)]="street" required maxlength="200" placeholder="الشارع ورقم البيت والدور"></label>
+              <label class="field">ملاحظات الوصول (اختياري)<input name="notes" [(ngModel)]="notes" maxlength="250"></label>
+            }
+            <label class="field">العلامة المميزة<input name="landmark" [(ngModel)]="landmark" required maxlength="100"></label>
+            <button class="button primary" type="submit" [disabled]="saving()">احفظ العنوان</button>
+            @if (editing()) { <button class="button secondary" type="button" (click)="clearAddress()">إلغاء التعديل</button> }
+          </form>
+        </section>
+      </div>
+    }
+
+    @case ('favorites') {
+      @if (!auth.demo) { <wasla-favorites /> } @else {
+      <section class="flow-stack narrow-flow" aria-label="السواقين المتاحين في المعاينة">
+        @for (driver of drivers(); track driver.id) {
+          @let chosen = customer.isFavorite(driver.id);
+          <article class="panel flow-stack">
+            <div class="compact-row">
+              <div><h2>{{ driver.name }}</h2><p class="muted">تقييم {{ driver.rating }} · {{ driver.vehicle }}</p></div>
+              <button type="button" class="button secondary" [attr.aria-pressed]="chosen"
+                (click)="customer.toggleFavorite(driver.id)">{{ chosen ? 'شيل من المفضلين' : 'أضف للمفضلين' }}</button>
+            </div>
+            @if (chosen) {
+              <div class="action-row favorite-choices">
+                @for (kind of serviceKinds; track kind) {
+                  <a class="text-link" [routerLink]="['/request', kind]" [queryParams]="{ driver: driver.id }">اطلب {{ services[kind].label }}</a>
+                }
+              </div>
+            }
+          </article>
+        }
+      </section>
+      }
+    }
+
+    @case ('notifications') {
+      @if (!auth.demo) { <wasla-inbox /> } @else {
+      <section class="panel flow-stack narrow-flow" aria-label="إشعارات الطلبات">
+        @if (orders.unread()) { <div><button class="button secondary" type="button" (click)="orders.markRead()">علّم الكل مقروء</button></div> }
+        @for (notice of orders.notices(); track notice.id) {
+          <article class="compact-record">
+            <div><h2 class="small-heading">{{ notice.text }}</h2><p>{{ date(notice.time) }} · {{ notice.read ? 'مقروء' : 'جديد' }}</p></div>
+            <a class="button secondary" [routerLink]="notice.link?.split('#')?.[0] ?? '/orders/' + notice.order" [fragment]="notice.link?.split('#')?.[1]" (click)="orders.markRead(notice.id)">{{ notice.link ? 'افتح التحديث' : 'تفاصيل الطلب' }}</a>
+          </article>
+        } @empty { <p class="muted">مفيش إشعارات لسه. تحديثات طلباتك هتظهر هنا.</p> }
+      </section>
+      }
+    }
+
+    @case ('verification') {
+      @if (!auth.demo) {
+        <wasla-identity />
+        @if(resume){<a class="button secondary" [href]="resume">ارجع للمسوّدة</a>}
+      } @else {
+      @let state = auth.current()?.verification ?? 'unverified';
+      <section class="panel flow-stack narrow-flow" aria-label="توثيق الحساب">
+        <div class="compact-row"><h2>حالة حسابك</h2><span class="order-status" role="status" [attr.data-state]="state === 'verified' ? 'completed' : 'waiting'">{{ labels[state] }}</span></div>
+        <p>حد مراجعة الهوية الحالي {{ currency(limit()) }} لميزانية المشتريات. لو عديته، لازم تكمل التوثيق قبل إرسال الطلب.</p>
+        <p class="muted">المستند تجريبي. بنسجّل طلب المراجعة فقط من غير رفع ملفات.</p>
+        @if (auth.current()?.verificationNote; as note) { <p class="feedback">قرار الإدارة: {{ note }}</p> }
+        @if (state !== 'pending' && state !== 'verified') {
+          <label class="check-field"><input type="checkbox" [(ngModel)]="verificationEvidence"> أرفق المستند التجريبي</label>
+        } @else if (state === 'pending') { <p>مسؤول المنصة هيراجع المستند التجريبي من لوحة الإدارة.</p> }
+        <div class="action-row">
+          @if (state !== 'pending' && state !== 'verified') {
+            <button class="button primary" type="button" [disabled]="saving() || !verificationEvidence" (click)="verify()">ابدأ توثيق تجريبي</button>
+          }
+          @if (resume) { <a class="button secondary" [routerLink]="resume.split('?')[0]" [queryParams]="{ resume: 1, villageDemo: resume.includes('villageDemo') ? 1 : null }">ارجع للمسوّدة</a> }
+        </div>
+      </section>
+    }
+
+    }
+    @case ('support') {
+      @if (!auth.demo) { <wasla-tickets [driverMode]="driverMode" /> } @else {
+      <div class="flow-layout">
+        <section class="panel flow-stack">
+          <h2>افتح طلب دعم</h2>
+          <p class="muted">ساعات مراجعة المعاينة: {{ platform.content().supportHours }}. البلاغ العاجل يظهر في قائمة الأولوية داخل الإدارة.</p>
+          @if (linkedOrder(); as order) {
+            <p class="feedback">الدعم بخصوص <a class="text-link" [routerLink]="[driverMode ? '/drive/orders' : '/orders', order.id]">طلب رقم {{ number.format(order.id) }}</a>.</p>
+          }
+          @if (cancellation && linkedOrder()) {
+            <p class="feedback warning">حالة الطلب الحالية هتفضل زي ما هي لحد ما الدعم يراجع طلب الإلغاء.</p>
+          }
+          <form class="form-grid" (ngSubmit)="ticket()" ngNativeValidate>
+            <label class="field">الموضوع<input name="subject" [(ngModel)]="subject" required maxlength="90"></label>
+            <label class="field">احكي المشكلة<textarea name="description" [(ngModel)]="description" required maxlength="700" rows="4"></textarea></label>
+            <label class="check-field"><input type="checkbox" name="urgency" [(ngModel)]="urgent"> بلاغ عاجل أثناء الخدمة</label>
+            <label class="check-field"><input type="checkbox" name="evidence" [(ngModel)]="evidence"> أرفق دليلًا تجريبيًا</label>
+            <button class="button primary" type="submit">سجّل طلب الدعم</button>
+          </form>
+        </section>
+        <section class="panel flow-stack">
+          <h2>طلباتي للدعم</h2>
+          @for (ticket of tickets(); track ticket.id) {
+            <article class="ticket-record" [id]="'ticket-' + ticket.id" tabindex="-1">
+              <h3>{{ ticket.subject }}</h3><p class="muted"><bdi dir="ltr">{{ ticket.id }}</bdi> · {{ date(ticket.time) }}</p>
+              <p>{{ ticket.description }}</p>
+              <span class="order-status">{{ ticket.status === 'closed' ? 'تمت المراجعة' : ticket.status === 'reviewing' ? 'قيد المراجعة' : 'بانتظار المراجعة' }}</span>
+              @if (ticket.priority === 'urgent') { <span class="order-status" data-state="offer">عاجل</span> }
+              @if (ticket.decision) { <p class="feedback">قرار الإدارة: {{ ticket.decision }}</p> }
+              @if (ticket.order) { <div><a class="text-link" [routerLink]="[driverMode ? '/drive/orders' : '/orders', ticket.order]">افتح الطلب المرتبط</a></div> }
+            </article>
+          } @empty { <p class="muted">لسه مفيش شكاوى مسجّلة.</p> }
+        </section>
+      </div>
+      }
+    }
+  }
+</div>
