@@ -15,7 +15,7 @@ import type {OrdersService} from './orders.service';
   template: `
     <a class="skip-link" href="#main-content" (click)="skipToContent($event)">روح للمحتوى</a>
     @if(auth.portfolio()){
-      <aside class="portfolio-strip"><span>نسخة عرض • بيانات اصطناعية فقط · لا تدخل بيانات شخصية أو ترفع ملفات</span>
+      <aside class="portfolio-strip"><span>نسخة عرض · لا تدخل بيانات شخصية أو ترفع ملفات</span>
       @if(auth.signedIn()||auth.admin()){<button class="text-link" (click)="auth.logout()">تبديل الحساب</button>}
       @else {<a class="text-link" routerLink="/login">جرّب المنصة</a>}</aside>
     }

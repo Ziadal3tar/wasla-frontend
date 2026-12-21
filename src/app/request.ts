@@ -116,6 +116,9 @@ export class RequestPage {
   protected readonly savedDrivers = signal<Favorite[]>([]);
   protected readonly checked = signal(false);
   async ngOnInit() {
+    if(this.auth.portfolio() && this.data) {
+      Object.assign(this.data, {recipientName:'نور عادل',recipientPhone:'01000000004',otherName:'نور عادل',otherPhone:'01000000004'});
+    }
     if (this.auth.demo || !this.data || !this.auth.signedIn()) return;
     void this.auth.restore();
     const selected = this.route.snapshot.queryParamMap.get('driver');

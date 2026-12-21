@@ -42,9 +42,9 @@ export class DriverJoin {
           document: profile.document,
         }
       : {
-          name: this.auth.current()?.name ?? '',
+          name: this.auth.portfolio() ? 'سائق تجريبي' : this.auth.current()?.name ?? '',
           village: '',
-          vehicle: '',
+          vehicle: this.auth.portfolio() ? 'سيارة زرقاء تجريبية' : '',
           services: [],
           payments: [],
           document: false,

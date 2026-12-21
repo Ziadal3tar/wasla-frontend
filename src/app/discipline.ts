@@ -114,7 +114,7 @@ type RecordRow = {
 export class Discipline {
   readonly admin = input(false);
   readonly recordId = input('');
-  private auth = inject(AccountService);
+  protected auth = inject(AccountService);
   private route = inject(ActivatedRoute);
   private query = this.route.snapshot.queryParamMap;
   private params = toSignal(this.route.queryParamMap, { initialValue: this.query });

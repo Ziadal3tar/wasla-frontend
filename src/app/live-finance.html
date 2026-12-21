@@ -69,6 +69,7 @@
       }
       <details>
         <summary>تغيير وسيلة التحصيل</summary>
+        @if(auth.portfolio()){<p>اختار نوع الوسيلة. بيانات التحصيل ثابتة وتجريبية ولا تستقبل أموالًا.</p>}
         <form class="form-grid" (ngSubmit)="saveMethod()" ngNativeValidate>
           <label class="field"
             >النوع<select name="channel" [(ngModel)]="channel">
@@ -78,14 +79,14 @@
           >
           <label class="field"
             >رقم الحساب أو المحفظة بالإنجليزية<input
-              name="destination"
+              name="destination" [readonly]="auth.portfolio()"
               required
               minlength="4"
               maxlength="80"
               [(ngModel)]="destination"
           /></label>
           <label class="field"
-            >اسم المستفيد وتعليمات التحويل<input name="label" required maxlength="400" [(ngModel)]="label"
+            >اسم المستفيد وتعليمات التحويل<input name="label" [readonly]="auth.portfolio()" required maxlength="400" [(ngModel)]="label"
           /></label>
           <div>
             <button type="submit" class="button primary" [disabled]="frozen">حفظ وسيلة التحصيل</button>
@@ -203,13 +204,15 @@
       </details>
       @if (r.status === 'pending') {
         <p class="feedback warning">
-          الصورة وحدها لا تثبت وصول المال. طابق الحساب والمبلغ ومرجع التحويل مع سجل التحصيل الخارجي.
+          @if(auth.portfolio()){ اعتماد تجريبي داخل الجولة فقط. لا توجد حوالة فعلية. }
+          @else { الصورة وحدها لا تثبت وصول المال. طابق الحساب والمبلغ ومرجع التحويل مع سجل التحصيل الخارجي. }
         </p>
         @if (r.amount > data.balance.debt) {
           <p role="alert" class="feedback warning">
             المبلغ أكبر من المديونية الحالية. احتفظنا بالطلب للمراجعة دون تغيير.
           </p>
         }
+        @if(!auth.portfolio()){
         <label class="field"
           >مرجع التحويل المراجع إن وُجد<input
             name="verifiedReference"
@@ -220,9 +223,9 @@
         @if (!verified.trim()) {
           <p>بدون مرجع موثوق يلزم فحص التكرار يدويًا.</p>
         }
+        }
         <label class="check-field"
-          ><input type="checkbox" name="confirmed" [(ngModel)]="confirmed" [disabled]="frozen" />راجعت سجل
-          التحصيل وتأكدت من وصول المبلغ وعدم تكراره</label
+          ><input type="checkbox" name="confirmed" [(ngModel)]="confirmed" [disabled]="frozen" />{{ auth.portfolio() ? "راجعت بيانات التسوية التجريبية" : "راجعت سجل التحصيل وتأكدت من وصول المبلغ وعدم تكراره" }}</label
         >
         <label class="field"
           >سبب القرار الظاهر للسائق<textarea
@@ -269,7 +272,8 @@
             <bdi dir="ltr">{{ m.destination }}</bdi>
           </p>
           <p class="muted">الطلب لا يخصم من الدين إلا بعد تأكيد الإدارة وصول المبلغ.</p>
-          @if(auth.portfolio()){<p>يمكنك استعراض التسويات التجريبية أدناه. لا ترسل أي مبالغ أو إثباتات.</p>}@else if (data.balance.debt > 0) {
+          @if(auth.portfolio()){<p>تسوية تجريبية فقط. هنرفق إثباتًا اصطناعيًا تلقائيًا. لا تحوّل أي أموال.</p>}
+          @if (data.balance.debt > 0) {
             <form class="form-grid" ngNativeValidate (ngSubmit)="submit(data, proof)">
               <label class="field"
                 >نوع التسوية<select name="settlementType" [(ngModel)]="type" [disabled]="frozen">
@@ -292,14 +296,14 @@
               } @else {
                 <p>المبلغ الكامل {{ money(data.balance.debt) }}</p>
               }
-              <label class="field"
+              <label class="field" [style.display]="auth.portfolio() ? 'none' : null"
                 >مرجع التحويل إن وُجد<input
                   name="reference"
                   maxlength="100"
                   [(ngModel)]="reference"
-                  [disabled]="frozen"
+                  [disabled]="frozen || auth.portfolio()"
               /></label>
-              <label class="field"
+              <label class="field" [style.display]="auth.portfolio() ? 'none' : null"
                 >إثبات التحويل · PNG أو JPEG حتى ٢ ميجابايت<input
                   #proof
                   name="proof"
@@ -307,10 +311,10 @@
                   required
                   accept="image/png,image/jpeg"
                   (change)="choose(proof)"
-                  [disabled]="frozen"
+                  [disabled]="frozen || auth.portfolio()"
               /></label>
               <div>
-                <button type="submit" class="button primary" [disabled]="frozen || !file">
+                <button type="submit" class="button primary" [disabled]="frozen || (!auth.portfolio() && !file)">
                   إرسال طلب التسوية
                 </button>
               </div>

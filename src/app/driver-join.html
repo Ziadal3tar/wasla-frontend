@@ -30,14 +30,15 @@
       }
       @if (allowed(profile?.status)) {
         <form class="panel flow-stack" (ngSubmit)="save()" ngNativeValidate>
+          @if(auth.portfolio()){<p>اختر القرية والخدمات وطريقة الدفع. يستخدم العرض اسمًا ومركبة تجريبيين.</p>}
           <h2>{{ editing() ? 'تعديل بيانات السائق' : 'بيانات الانضمام' }}</h2>
           <div class="form-grid form-columns">
-            <label class="field">اسم السائق<input name="name" [(ngModel)]="form.name" required maxlength="70"></label>
+            <label class="field">اسم السائق<input name="name" [readonly]="auth.portfolio()" [(ngModel)]="form.name" required maxlength="70"></label>
             <label class="field">القرية الأساسية<input name="village" [(ngModel)]="form.village" required maxlength="75" [attr.list]="auth.demo?null:'join-villages'">
               @if(!auth.demo){<datalist id="join-villages">
                 @for(item of platform.villages();track item.id){@if(platform.villageEnabled(item.name)){<option [value]="item.name"></option>}}
               </datalist>}</label>
-            <label class="field full">نوع المركبة ورقم اللوحة<input name="vehicle" [(ngModel)]="form.vehicle" required maxlength="120"></label>
+            <label class="field full">نوع المركبة ورقم اللوحة<input name="vehicle" [readonly]="auth.portfolio()" [(ngModel)]="form.vehicle" required maxlength="120"></label>
           </div>
           <fieldset class="driver-choices"><legend>الخدمات اللي بتقدمها</legend>
             @for (kind of types; track kind) { <label class="check-field"><input type="checkbox" [checked]="form.services.includes(kind)" (change)="chooseService(kind)">{{ services[kind].label }}</label> }
@@ -45,7 +46,7 @@
           <fieldset class="driver-choices"><legend>طرق الدفع اللي بتقبلها</legend>
             @for (kind of paymentTypes; track kind) { <label class="check-field"><input type="checkbox" [checked]="form.payments.includes(kind)" (change)="choosePayment(kind)">{{ payments[kind] }}</label> }
           </fieldset>
-          @if(!auth.demo && form.payments.includes('wallet')){
+          @if(!auth.demo && !auth.portfolio() && form.payments.includes('wallet')){
             <label class="field">رقم المحفظة للتحويل (اختياري)<input name="walletPhone" type="tel" [(ngModel)]="form.walletPhone" maxlength="20"></label>
             <p class="muted">بيظهر للعميل بعد تأكيد اختيارك في طلب بالدفع بالمحفظة. وصلة لا تنفّذ التحويل.</p>
           }
@@ -57,7 +58,7 @@
               </button>
             </div>
           </div>
-          } @else { <p class="muted">الرخصة اختيارية. تقدر ترفعها بعد التقديم من <a href="/verification">مستندات حسابك</a>.</p> }
+          } @else if(!auth.portfolio()) { <p class="muted">الرخصة اختيارية. تقدر ترفعها بعد التقديم من <a href="/verification">مستندات حسابك</a>.</p> }
           <div class="action-row">
             <button class="button primary" type="submit" [disabled]="busy() || (auth.demo && !form.document)">{{ editing() ? 'احفظ بيانات السائق' : 'أرسل طلب الانضمام' }}</button>
             @if (editing()) { <button class="button secondary" type="button" (click)="editing.set(false)">إلغاء التعديل</button> }

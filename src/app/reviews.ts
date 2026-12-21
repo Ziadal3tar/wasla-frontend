@@ -76,14 +76,14 @@ import { AdminFrame } from './admin-frame';
               }
             }
           }
-          <label class="field">سبب القرار<input #reason required maxlength="500" /></label>
+          @if(choices(a).length){<label class="field">سبب القرار<input #reason required maxlength="500" /></label>
           <div class="action-row">
             @for (op of choices(a); track op[0] + op[1]) {
               <button class="button secondary" [disabled]="busy()" (click)="review(a, reason.value, op)">
                 {{ op[2] }}
               </button>
             }
-          </div>
+          </div>} @else {<small>حساب محمي من الإيقاف في نسخة العرض.</small>}
         </article>
       } @empty {
         @if (busy() || !feedback()) {
@@ -162,7 +162,7 @@ export class Reviews {
       a.suspended ? 'active' : 'suspended',
       a.suspended ? 'تنشيط الحساب' : 'إيقاف الحساب',
     ]);
-    return ops;
+    return this.auth.portfolio() ? ops.filter(([kind,status]) => kind !== 'account' && status !== 'suspended') : ops;
   }
   async review(a: Member, reason: string, [kind, status]: string[]) {
     if (!reason.trim()) {

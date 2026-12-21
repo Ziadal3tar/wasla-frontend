@@ -57,6 +57,10 @@ export class DevicePush {
   }
   async refresh() {
     if (!this.supported || !this.account() || this.busy()) return;
+    if (this.auth.portfolio()) {
+      this.status.set('إشعارات الجولة متاحة داخل وصلة فقط.');
+      return;
+    }
     const revision = ++this.revision;
     try {
       const cfg = await this.auth.call<Config>('push/config');

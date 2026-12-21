@@ -97,7 +97,7 @@ export class SharedCard {
           قبل.
         </p>
         @if (!completed()) {
-          <p>صلاحية الرابط الجديد {{ current.minutes }} دقيقة من الإنشاء. التجديد يبطل الرابط السابق فورًا.</p>
+          <p>صلاحية الرابط الجديد {{ current.minutes }} دقيقة من الإنشاء{{ auth.portfolio() ? " أو حتى نهاية الجولة، أيهما أقرب" : "" }}. التجديد يبطل الرابط السابق فورًا.</p>
           <button class="button secondary" [disabled]="busy()" (click)="run('issue')">
             {{ current.expiresAt ? 'جدّد الرابط وأبطل السابق' : 'أنشئ رابط المشاركة' }}
           </button>

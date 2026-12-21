@@ -76,8 +76,8 @@ export class CustomerPage {
   protected readonly editing = signal<string | null>(null);
   protected label = '';
   protected village = '';
-  protected landmark = '';
-  protected street='';
+  protected landmark = this.auth.portfolio() ? 'ميدان المحطة' : '';
+  protected street=this.auth.portfolio() ? 'شارع الربيع' : '';
   protected notes='';
   protected name = this.auth.current()?.name ?? '';
   protected subject = this.cancellation ? 'طلب إلغاء بعد بدء التنفيذ' : this.linkedOrder() ? 'شكوى عن الطلب' : '';
@@ -131,7 +131,9 @@ export class CustomerPage {
 
   protected clearAddress(): void {
     this.editing.set(null);
-    this.street=this.notes=this.label = this.village = this.landmark = '';
+    this.notes=this.label=this.village='';
+    this.street=this.auth.portfolio() ? 'شارع الربيع' : '';
+    this.landmark=this.auth.portfolio() ? 'ميدان المحطة' : '';
   }
 
   protected async saveAddress(){

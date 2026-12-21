@@ -88,8 +88,8 @@ export class LiveFinance {
   protected page = 0;
   protected requests = 0;
   protected channel = 'wallet';
-  protected destination = '';
-  protected label = '';
+  protected destination = this.auth.portfolio() ? 'WASLA-DEMO' : '';
+  protected label = this.auth.portfolio() ? 'وسيلة تجريبية فقط' : '';
   protected type = 'partial';
   protected amount: number | null = null;
   protected reference = '';
@@ -206,20 +206,22 @@ export class LiveFinance {
     this.error.set('');
   }
   protected async submit(s: Statement, element: HTMLInputElement) {
-    if (!this.file || !s.method || this.busy()) return;
-    if (this.file.size > 2097152 || !this.file.size) {
+    if ((!this.auth.portfolio() && !this.file) || !s.method || this.busy()) return;
+    if (this.file && (this.file.size > 2097152 || !this.file.size)) {
       this.error.set('اختار صورة لا تتجاوز ٢ ميجابايت.');
       return;
     }
     this.busy.set(true);
-    let proof: string;
+    let proof = 'demo';
     try {
-      const reader = new FileReader();
-      proof = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject();
-        reader.readAsDataURL(this.file!);
-      });
+      if (!this.auth.portfolio()) {
+        const reader = new FileReader();
+        proof = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = () => reject();
+          reader.readAsDataURL(this.file!);
+        });
+      }
     } catch {
       this.error.set('تعذّرت قراءة الصورة. اختار الملف تاني.');
       return;

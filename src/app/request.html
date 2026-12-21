@@ -5,6 +5,7 @@
     <header class="flow-heading">
       <div class="flow-kicker">{{ services[draft.kind].label }}</div>
       <h1 tabindex="-1">{{ review() ? 'راجع طلبك' : 'طلب ' + services[draft.kind].label }}</h1>
+      @if(auth.portfolio()){<p class="muted">في جولة العرض نحفظ عناوين وأوصافًا وبيانات تواصل اصطناعية. جرّب ببيانات تجريبية فقط.</p>}
       <p>{{ review() ? 'اتأكد من العناوين، الميعاد والتكلفة قبل الإرسال.' : repeat() ? 'نسخنا بيانات الطلب السابق. عدّل اللي تحتاجه وراجع الطلب قبل الإرسال.' : 'املأ تفاصيل الطلب وبعدها راجعها مرة أخيرة.' }}</p>
       @if(source;as previous){
         <section class="panel flow-stack" data-repeat>
@@ -98,8 +99,8 @@
                 @case ('parcel') {
                   <div class="form-grid form-columns">
                     <label class="field full">وصف الطرد<textarea name="parcelDescription" [(ngModel)]="draft.parcelDescription" required maxlength="250" rows="2"></textarea></label>
-                    <label class="field">اسم المستلِم<input name="recipientName" [(ngModel)]="draft.recipientName" required maxlength="70"></label>
-                    <label class="field">موبايل المستلِم<input name="recipientPhone" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.recipientPhone" required maxlength="20"></label>
+                    <label class="field">اسم المستلِم<input name="recipientName" [readonly]="auth.portfolio()" [(ngModel)]="draft.recipientName" required maxlength="70"></label>
+                    <label class="field">موبايل المستلِم<input name="recipientPhone" [readonly]="auth.portfolio()" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.recipientPhone" required maxlength="20"></label>
                     <label class="field">مين هيدفع؟
                       <select name="payer" [(ngModel)]="draft.payer"><option value="sender">المُرسل</option><option value="recipient">المستلِم</option></select>
                     </label>
@@ -178,8 +179,8 @@
                 }
                 <label class="check-field full"><input name="forOther" type="checkbox" [(ngModel)]="draft.forOther"> الطلب لشخص تاني</label>
                 @if (draft.forOther) {
-                  <label class="field">اسم الشخص<input name="otherName" [(ngModel)]="draft.otherName" required maxlength="70"></label>
-                  <label class="field">موبايل الشخص<input name="otherPhone" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.otherPhone" required maxlength="20"></label>
+                  <label class="field">اسم الشخص<input name="otherName" [readonly]="auth.portfolio()" [(ngModel)]="draft.otherName" required maxlength="70"></label>
+                  <label class="field">موبايل الشخص<input name="otherPhone" [readonly]="auth.portfolio()" type="tel" inputmode="tel" dir="ltr" [(ngModel)]="draft.otherPhone" required maxlength="20"></label>
                 }
               </div>
             </section>

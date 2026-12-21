@@ -46,6 +46,7 @@ export class AdminControl {
   private notify(success: boolean, message: string, failure: string): void {
     this.feedback.set({ text: success ? message : failure, error: !success });
     if (success) this.reason = '';
+    requestAnimationFrame(() => document.querySelector('.detail-feedback')?.scrollIntoView({block: 'nearest'}));
   }
 
   protected editVillage(item: Village): void {
@@ -65,6 +66,11 @@ export class AdminControl {
     success: string,
   ) {
     if (this.busy()) return false;
+    if (!this.reason.trim()) {
+      this.notify(false, '', 'اكتب سبب التعديل قبل الحفظ.');
+      document.querySelector<HTMLInputElement>('input[name="reason"]')?.focus();
+      return false;
+    }
     this.busy.set(true);
     try {
       const ok = this.platform.demo ? local() : await this.platform.configure(kind, data, this.reason);

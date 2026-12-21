@@ -171,10 +171,11 @@
                 {{ p.stopAt }} خلال {{ p.windowDays }} يومًا.
               </p>
               @if (category === 'safety') {
-                <label class="check-field"
+                @if(!auth.portfolio()){<label class="check-field"
                   ><input type="checkbox" name="permanent" [(ngModel)]="permanent" />أقرّ بإيقاف دائم لهذا
                   النطاق بسبب مخالفة جسيمة</label
                 >
+                } @else {<p>الإيقاف الدائم غير متاح في الجولة التجريبية.</p>}
                 @if (!target) {
                   <label class="check-field"
                     ><input type="checkbox" name="pause" [(ngModel)]="pause" />تعليق تقدّم هذا الطلب الجاري حتى

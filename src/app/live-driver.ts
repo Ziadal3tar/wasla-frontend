@@ -138,12 +138,16 @@ export class LiveDriver {
       }
       const market = await this.auth.call<Market>('driver/market');
       if (version !== this.version) return;
+      const keepDraft =
+        this.job()?.orderId === this.orderId() &&
+        !!this.job() &&
+        this.previous()?.id === market.offers.find((o) => o.orderId === this.orderId())?.id;
       this.market.set(market);
       const q = this.previous();
       if (q?.status === 'selected') {
         const row = await this.auth.call<Stored>('driver/orders/' + q.orderId);
         if (version === this.version) this.assigned.set(display(row));
-      } else if (this.job()) {
+      } else if (this.job() && !keepDraft) {
         this.price = (q?.pricePiasters ?? this.job()!.pricePiasters) / 100;
         this.eta = q?.eta ?? 10;
         this.mode = q && q.pricePiasters !== this.job()!.pricePiasters ? 'alternative' : 'proposed';

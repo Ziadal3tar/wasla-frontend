@@ -215,16 +215,32 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--link); inline-
   .flow-layout { grid-template-columns: minmax(0, 1fr); }
   .detail-aside .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.site-header nav button.text-link {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  min-block-size: 2.75rem;
+  padding-inline: .5rem;
+  white-space: nowrap;
+}
+.site-header nav button.text-link:hover { color: var(--link); }
 @media (max-width: 40rem) {
   .site-header nav a { justify-content: center; min-inline-size: 2.75rem; }
   .site-header nav .nav-home-label { display: none; }
+  .site-header nav a[href="/login"] { white-space: nowrap; }
   .auth-layout { grid-template-columns: minmax(0, 1fr); }
 
 }
 @media (max-width: 32rem) {
   .form-columns, .account-links, .chat-form { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 22rem) {
+  .site-header nav a[href="/login"] span { display: none; }
+}
 @media (max-width: 24rem) {
+  .site-header nav:has(button) { font-size: .88rem; flex-wrap: wrap; justify-content: flex-end; }
+  .site-header nav:has(button) a, .site-header nav button.text-link { padding-inline: .3rem; }
   .site-header nav .nav-order-label, .site-header nav .nav-account-label { display: none; }
   .offer-option { grid-template-columns: auto minmax(0, 1fr); }
   .offer-option > :last-child { grid-column: 2; }

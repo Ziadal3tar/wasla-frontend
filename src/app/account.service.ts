@@ -29,6 +29,7 @@ const examples: Record<string, Account> = Object.fromEntries(
   ]),
 );
 const errors: Record<string, string> = {
+  demoText:'استخدم نصًا تجريبيًا من غير أرقام تواصل أو بريد أو روابط.',
   tourOnly:'هذا الإجراء محمي في نسخة العرض. استخدم الحسابات والبيانات التجريبية فقط.',
   factor:'افتح التحقق بخطوتين وأدخل رمزًا جديدًا من تطبيق المصادقة.',
   enroll:'راجع مسؤول التشغيل لتهيئة تطبيق المصادقة.',

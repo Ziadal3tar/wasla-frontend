@@ -101,12 +101,14 @@ export class CustomerOffers {
     const version = ++this.revision;
     this.busy.set(true);
     this.feedback.set('');
-    this.choices.set([]);
-    this.selected.set(null);
     try {
       await this.load(version, reconcile);
     } catch (e) {
-      if (version === this.revision) this.feedback.set(message(e));
+      if (version === this.revision) {
+        this.choices.set([]);
+        this.selected.set(null);
+        this.feedback.set(message(e));
+      }
     } finally {
       this.finish(version);
     }
@@ -117,13 +119,23 @@ export class CustomerOffers {
     const quotes = await this.auth.call<Choice[]>(path + '/offers');
     if (version !== this.revision) return;
     clearTimeout(this.expiry);
+    const choice = this.selected();
+    if (choice)
+      this.selected.set(
+        quotes.find(
+          (q) => q.id === choice.id && q.pricePiasters === choice.pricePiasters && q.eta === choice.eta,
+        ) ?? null,
+      );
     this.choices.set(quotes);
     if (quotes.length) {
       const remaining = Math.min(...quotes.map((q) => Date.parse(q.expiresAt) - Date.parse(q.serverTime)));
       this.expiry = setTimeout(
         () => {
-          this.selected.set(null);
-          this.choices.set([]);
+          const active = quotes.filter(
+            (q) => Date.parse(q.expiresAt) - Date.parse(q.serverTime) > performance.now() - started,
+          );
+          this.choices.set(active);
+          if (!active.some((q) => q.id === this.selected()?.id)) this.selected.set(null);
           this.sync();
         },
         Math.min(2147483647, Math.max(50, remaining - (performance.now() - started))),

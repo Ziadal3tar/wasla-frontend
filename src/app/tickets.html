@@ -25,8 +25,9 @@
   @if (selected() || filter()) {
     <a class="text-link" [routerLink]="admin() ? '/admin/tickets' : support()">كل الشكاوى</a>
   }
+  @if(auth.portfolio()){<p>في العرض نحفظ نصًا تجريبيًا بدل تفاصيل الشكوى والردود لحماية الخصوصية. رفع الملفات غير متاح.</p>}
   @if (!selected()) {
-    @if(auth.portfolio()&&!admin()){<p>استعرض الشكاوى التجريبية. إرسال بلاغات وملفات جديدة غير متاح في العرض.</p>}@else if (!admin()) {
+    @if (!admin()) {
       <section class="panel flow-stack">
         <h2>فتح شكوى مرتبطة بطلب</h2>
         <form (ngSubmit)="create(files)" ngNativeValidate>
@@ -54,11 +55,11 @@
                 [(ngModel)]="details"
               ></textarea>
             </label>
-            <label class="field"
+            <label class="field" [hidden]="auth.portfolio()"
               >أدلة خاصة اختيارية · صورتان JPEG أو PNG حتى ٢ ميجابايت لكل صورة<input
                 type="file"
                 #files
-                name="ticketFiles"
+                name="ticketFiles" [disabled]="auth.portfolio()"
                 multiple
                 accept="image/png,image/jpeg"
             /></label>
