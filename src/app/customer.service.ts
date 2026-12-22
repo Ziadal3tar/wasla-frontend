@@ -52,8 +52,8 @@ export class CustomerService {
 
   async saveAddress(address: Omit<SavedAddress,'id'>, id?:string) {
     if(!this.auth.demo){
-      const {label,street,villageId,landmark,notes}=address;
-      await this.auth.call(id?'addresses/'+id:'addresses',{label,street,villageId,landmark,notes});
+      const {label,street,villageId,landmark,notes,village}=address;
+      await this.auth.call(id?'addresses/'+id:'addresses',{label,street:street||undefined,villageId,landmark:landmark||undefined,notes,village:villageId?undefined:village});
       await this.loadAddresses();
       return;
     }

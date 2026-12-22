@@ -121,7 +121,10 @@ export class PlatformService {
   routeIssue(from: string, to: string): string {
     const start = this.area(from);
     const end = this.area(to);
-    if(!this.demo && (!start||!end))return 'اختار قريتين من القائمة المتاحة.';
+    if (!start || !end) {
+      if ((start && !this.villageEnabled(from)) || (end && !this.villageEnabled(to))) return 'إحدى القرى موقوفة حاليًا لاستقبال طلبات جديدة.';
+      return '';
+    }
     if (!this.villageEnabled(from) || !this.villageEnabled(to)) return 'إحدى القرى موقوفة حاليًا لاستقبال طلبات جديدة.';
     const rule = this.routes().find(item => item.from === start?.id && item.to === end?.id);
     if (rule?.enabled === false || (!rule && (start?.restricted || end?.restricted) && start?.id !== end?.id)) {

@@ -1,3 +1,4 @@
+import {PlaceField} from './place-field';
 import {PlatformService} from './platform.service';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +10,7 @@ import { PAYMENT_LABELS, SERVICES, SERVICE_OPTIONS, ServiceKind } from './order.
 
 @Component({
   selector: 'wasla-driver-join',
-  imports: [FormsModule, RouterLink],
+  imports: [PlaceField, FormsModule, RouterLink],
   templateUrl: './driver-join.html',
 })
 export class DriverJoin {

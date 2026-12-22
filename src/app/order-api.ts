@@ -11,7 +11,8 @@ export function payload(d: RequestData, platform: PlatformService) {
     const v = platform.area(point.village);
     return {
       villageId: v?.id,
-      village: v?.name,
+      village: v?.name ?? point.village.trim(),
+      zoneId: !v && point===d.pickup ? point.zoneId : undefined,
       landmark: point.landmark,
       street: point.street?.trim() || undefined,
       notes: point.notes?.trim() || undefined,
@@ -153,7 +154,7 @@ export async function loadRepeat(route: ActivatedRouteSnapshot) {
 export function copyRequest(source: RepeatSource): RequestData {
   const d = source.request;
   const data = emptyRequest(d.kind);
-  data.pickup = { ...d.pickup };
+  data.pickup = { ...d.pickup, dispatchVillage: undefined };
   data.destination = { ...d.destination };
   data.proposedPrice = source.pricePiasters / 100;
   data.payment = d.payment;

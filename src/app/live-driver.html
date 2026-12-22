@@ -163,7 +163,7 @@
                   <button class="button primary" [disabled]="busy()" type="submit">
                     {{ previous() ? 'تجديد العرض' : 'إرسال العرض' }}
                   </button>
-                  @if(item.replyUntil){<button type="button" class="button secondary" [disabled]="busy()" (click)="decline(item)">رفض الطلب المباشر</button>}
+                  @if(item.replyUntil){<button type="button" class="button secondary" [disabled]="busy()" (click)="decline(item)">رفض الطلب المباشر</button>} @else if(!previous()){<button type="button" class="button secondary" [disabled]="busy()" (click)="decline(item)">رفض الطلب وإخفاؤه عندي</button>}
                 </div>
               </form>
               <p class="muted">العرض ينتظر اختيار العميل. بيانات التواصل والعنوان بتظهر بعد التأكيد.</p>

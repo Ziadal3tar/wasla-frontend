@@ -1,4 +1,5 @@
 import type { Favorite } from './feedback';
+import {PlaceField} from './place-field';
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,7 +22,7 @@ const draftKey = (kind: ServiceKind, rural: boolean, repeat?: number) =>
 
 @Component({
   selector: 'wasla-request',
-  imports: [FormsModule, RouterLink, RequestSummary],
+  imports: [PlaceField, FormsModule, RouterLink, RequestSummary],
   templateUrl: './request.html',
 })
 export class RequestPage {
@@ -165,6 +166,12 @@ export class RequestPage {
     this.saveDraft();
   }
 
+  protected changePlace(side:'pickup'|'destination', village:string){
+    if(!this.data)return;
+    Object.assign(this.data[side],{village,villageId:undefined,area:undefined,zoneId:undefined,dispatchVillage:undefined});
+    this.saveDraft();
+  }
+
   protected routeWarning(data: RequestData) {
     if (this.auth.demo) return '';
     for (const point of [data.pickup, data.destination]) {
@@ -172,6 +179,11 @@ export class RequestPage {
         return 'اسم القرية اتغيّر. اختار القرية الحالية وراجع العنوان.';
       if (point.village && this.platform.area(point.village) && !this.platform.villageEnabled(point.village))
         return 'الخدمة موقوفة في ' + point.village + ' حاليًا. اختار قرية متاحة، العنوان المحفوظ مش هيتغيّر.';
+    }
+    if(data.pickup.zoneId&&!this.platform.area(data.pickup.village)){
+      const zone=this.platform.villages().find(v=>v.id===data.pickup.zoneId);
+      if(!zone || !this.platform.villageEnabled(zone.name))return 'نطاق الانطلاق غير متاح. اختار نطاق تاني أو التوزيع التلقائي.';
+      return this.platform.routeIssue(zone.name,data.destination.village);
     }
     return data.pickup.village && data.destination.village
       ? this.platform.routeIssue(data.pickup.village, data.destination.village)
@@ -219,8 +231,7 @@ export class RequestPage {
   private validate(data: RequestData): string {
     const issue = this.routeWarning(data) || this.platform.requestIssue(data);
     if (issue) return issue;
-    const required = [data.pickup.village, data.destination.village, data.destination.landmark];
-    if (data.kind !== 'shopping') required.push(data.pickup.landmark);
+    const required = [data.pickup.village, data.destination.village];
     const precise = (amount: number) =>
       Number.isSafeInteger(Math.round(amount * 100)) && Math.round(amount * 100) / 100 === amount;
     if (!precise(data.proposedPrice) || (data.kind === 'shopping' && !precise(data.budget)))

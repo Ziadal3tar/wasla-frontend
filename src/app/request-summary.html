@@ -1,6 +1,7 @@
 @let data = request();
 <dl class="summary-grid">
   <div><dt>{{ services[data.kind].pickupLabel }}</dt><dd>{{ address(data.pickup) }}</dd></div>
+  @if(data.pickup.dispatchVillage){<div><dt>نطاق استقبال السائقين</dt><dd>{{data.pickup.dispatchVillage}}</dd></div>}
   <div><dt>{{ services[data.kind].destinationLabel }}</dt><dd>{{ address(data.destination) }}</dd></div>
   <div><dt>ميعاد الطلب بتوقيت مصر</dt><dd>{{ data.timing === 'scheduled' ? date(data.scheduledAt) : 'طلب فوري' }}</dd></div>
   @if (data.kind === 'ride') {

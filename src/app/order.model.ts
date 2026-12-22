@@ -10,7 +10,7 @@ export const SERVICES = {
 export const SERVICE_OPTIONS = ['ride', 'parcel', 'shopping'] as const;
 export type ServiceKind = keyof typeof SERVICES;
 export type DriverId = string;
-export type Address = { villageId?:string; street?:string; notes?:string; area?:string; village: string; landmark: string };
+export type Address = { zoneId?:string; dispatchVillage?:string; villageId?:string; street?:string; notes?:string; area?:string; village: string; landmark: string };
 export type Product = { name: string; quantity: number };
 export type RequestData = {
   kind: ServiceKind;

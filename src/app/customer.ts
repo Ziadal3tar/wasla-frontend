@@ -1,3 +1,4 @@
+import {PlaceField} from './place-field';
 import {Devices} from './devices';
 import {Identity} from './identity';
 import {Discipline} from './discipline';
@@ -35,7 +36,7 @@ const VERIFICATION: Record<Verification, string> = {
 
 @Component({
   selector: 'wasla-customer',
-  imports: [Devices,Identity,Discipline, Tickets,Inbox, Favorites, FormsModule, RouterLink, LucideDynamicIcon, DriverNav],
+  imports: [PlaceField, Devices,Identity,Discipline, Tickets,Inbox, Favorites, FormsModule, RouterLink, LucideDynamicIcon, DriverNav],
   templateUrl: './customer.html',
 })
 export class CustomerPage {
@@ -76,8 +77,8 @@ export class CustomerPage {
   protected readonly editing = signal<string | null>(null);
   protected label = '';
   protected village = '';
-  protected landmark = this.auth.portfolio() ? 'ميدان المحطة' : '';
-  protected street=this.auth.portfolio() ? 'شارع الربيع' : '';
+  protected landmark = '';
+  protected street='';
   protected notes='';
   protected name = this.auth.current()?.name ?? '';
   protected subject = this.cancellation ? 'طلب إلغاء بعد بدء التنفيذ' : this.linkedOrder() ? 'شكوى عن الطلب' : '';
@@ -132,19 +133,16 @@ export class CustomerPage {
   protected clearAddress(): void {
     this.editing.set(null);
     this.notes=this.label=this.village='';
-    this.street=this.auth.portfolio() ? 'شارع الربيع' : '';
-    this.landmark=this.auth.portfolio() ? 'ميدان المحطة' : '';
+    this.street='';
+    this.landmark='';
   }
 
   protected async saveAddress(){
     if(this.saving())return;
     const village=this.platform.area(this.village);
-    if(!this.auth.demo&&(!village||!this.street.trim())){
-      this.feedback.set('اختار القرية من القائمة واكتب العنوان التفصيلي.');return;
-    }
     const address = { label: this.label.trim(), village: this.village.trim(), landmark: this.landmark.trim() };
-    if (!address.label || !address.village || !address.landmark) {
-      this.feedback.set('كمّل الاسم والقرية والعلامة المميزة.');
+    if (!address.label || !address.village) {
+      this.feedback.set('اكتب اسم العنوان والمكان.');
       return;
     }
     this.saving.set(true);

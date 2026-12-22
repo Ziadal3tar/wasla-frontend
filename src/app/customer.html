@@ -56,7 +56,7 @@
           @for (item of customer.addresses(); track item.id) {
             <article class="compact-record">
               <div><h3>{{ item.label }}</h3><p>{{ address(item) }}</p>
-              @if(!auth.demo&&!platform.villageEnabled(item.village)){<p class="feedback warning">القرية موقوفة. العنوان محفوظ، اختار قرية متاحة عند الطلب.</p>}</div>
+              @if(!auth.demo&&platform.area(item.village)&&!platform.villageEnabled(item.village)){<p class="feedback warning">القرية موقوفة. العنوان محفوظ، اختار قرية متاحة عند الطلب.</p>}</div>
               <div class="action-row">
                 <button class="button secondary" type="button" (click)="editAddress(item)">عدّل</button>
                 <button class="button secondary" type="button" (click)="removeAddress(item.id)">احذف</button>
@@ -68,14 +68,13 @@
           <h2 id="address-form-title">{{ editing() ? 'تعديل العنوان' : 'أضف عنوان' }}</h2>
           <form class="form-grid" (ngSubmit)="saveAddress()" ngNativeValidate>
             <label class="field">اسم العنوان<input id="address-name" name="label" [(ngModel)]="label" required maxlength="50" placeholder="مثال: البيت"></label>
-            <datalist id="address-villages">@for(v of platform.villages();track v.id){<option [value]="v.name">{{v.area}}</option>}</datalist>
-            <label class="field">القرية أو المنطقة<input list="address-villages" name="village" [(ngModel)]="village" required maxlength="75"></label>
-            @if(auth.portfolio()){<p>اختر اسمًا وقرية للعنوان. سيُستخدم شارع الربيع وميدان المحطة كبيانات تجريبية.</p>}
+            <wasla-place field="village" [(value)]="village" />
+            <p class="muted">اكتب مكانًا عامًا يظهر للسائق قبل العرض. خلّي رقم البيت والتفاصيل في الخانات الخاصة.</p>
             @if(!auth.demo){
-              <label class="field">العنوان التفصيلي<input name="street" [readonly]="auth.portfolio()" [(ngModel)]="street" required maxlength="200" placeholder="الشارع ورقم البيت والدور"></label>
-              <label class="field">ملاحظات الوصول (اختياري)<input name="notes" [readonly]="auth.portfolio()" [(ngModel)]="notes" maxlength="250"></label>
+              <label class="field">العنوان التفصيلي (اختياري)<input name="street" [(ngModel)]="street" maxlength="200" placeholder="الشارع ورقم البيت والدور"></label>
+              <label class="field">ملاحظات الوصول (اختياري)<input name="notes" [(ngModel)]="notes" maxlength="250"></label>
             }
-            <label class="field">العلامة المميزة<input name="landmark" [readonly]="auth.portfolio()" [(ngModel)]="landmark" required maxlength="100"></label>
+            <label class="field">العلامة المميزة (اختياري)<input name="landmark" [(ngModel)]="landmark" maxlength="100"></label>
             <button class="button primary" type="submit" [disabled]="saving()">احفظ العنوان</button>
             @if (editing()) { <button class="button secondary" type="button" (click)="clearAddress()">إلغاء التعديل</button> }
           </form>

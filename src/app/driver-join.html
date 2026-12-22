@@ -34,10 +34,7 @@
           <h2>{{ editing() ? 'تعديل بيانات السائق' : 'بيانات الانضمام' }}</h2>
           <div class="form-grid form-columns">
             <label class="field">اسم السائق<input name="name" [readonly]="auth.portfolio()" [(ngModel)]="form.name" required maxlength="70"></label>
-            <label class="field">القرية الأساسية<input name="village" [(ngModel)]="form.village" required maxlength="75" [attr.list]="auth.demo?null:'join-villages'">
-              @if(!auth.demo){<datalist id="join-villages">
-                @for(item of platform.villages();track item.id){@if(platform.villageEnabled(item.name)){<option [value]="item.name"></option>}}
-              </datalist>}</label>
+            <wasla-place field="village" label="القرية الأساسية (قرية خدمة مسجلة)" [officialOnly]="true" [(value)]="form.village" />
             <label class="field full">نوع المركبة ورقم اللوحة<input name="vehicle" [readonly]="auth.portfolio()" [(ngModel)]="form.vehicle" required maxlength="120"></label>
           </div>
           <fieldset class="driver-choices"><legend>الخدمات اللي بتقدمها</legend>

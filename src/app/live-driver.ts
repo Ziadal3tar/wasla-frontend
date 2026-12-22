@@ -184,7 +184,7 @@ export class LiveDriver {
   }
   protected decline(job: Job) {
     void this.update(async () => {
-      await this.auth.call('driver/orders/' + job.orderId + '/decline', {});
+      await this.auth.call('driver/orders/' + job.orderId + '/decline', {scope:job.replyUntil?'exclusive':'public'});
     });
   }
   protected submit(job: Job) {
